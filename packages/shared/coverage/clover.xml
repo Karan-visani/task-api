@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<coverage generated="1797315938445" clover="3.2.0">
+  <project timestamp="1797315938445" name="All files">
+    <metrics statements="13" coveredstatements="13" conditionals="0" coveredconditionals="0" methods="0" coveredmethods="0" elements="13" coveredelements="13" complexity="0" loc="13" ncloc="13" packages="1" files="1" classes="1"/>
+    <file name="index.ts" path="D:\OneDrive\Desktop\internship\task-api\packages\shared\src\index.ts">
+      <metrics statements="13" coveredstatements="13" conditionals="0" coveredconditionals="0" methods="0" coveredmethods="0"/>
+      <line num="3" count="1" type="stmt"/>
+      <line num="11" count="1" type="stmt"/>
+      <line num="19" count="1" type="stmt"/>
+      <line num="28" count="1" type="stmt"/>
+      <line num="34" count="1" type="stmt"/>
+      <line num="41" count="1" type="stmt"/>
+      <line num="48" count="1" type="stmt"/>
+      <line num="57" count="1" type="stmt"/>
+      <line num="64" count="1" type="stmt"/>
+      <line num="72" count="1" type="stmt"/>
+      <line num="79" count="1" type="stmt"/>
+      <line num="86" count="1" type="stmt"/>
+      <line num="94" count="1" type="stmt"/>
+    </file>
+  </project>
+</coverage>

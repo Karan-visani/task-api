@@ -1,9 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-
-import { updateTask } from '@/lib/api';
+import { useActionState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 
 import {
   Dialog,
@@ -14,6 +12,9 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { updateTaskAction } from '@/actions/updateTaskAction';
+import { initialUpdateTaskState } from '@/actions/updateTaskTypes';
+import { toast } from 'sonner';
 
 type EditTaskDialogProps = {
   open: boolean;
@@ -32,42 +33,40 @@ export function EditTaskDialog({
   initialCompleted,
   initialPriority,
 }: EditTaskDialogProps) {
-  const [title, setTitle] = useState(initialTitle);
-  const [completed, setCompleted] = useState(initialCompleted);
-  const [priority, setPriority] = useState<'low' | 'medium' | 'high'>(
-    initialPriority,
-  );
+  // const {
+  //     register,
+  //     handleSubmit,
+  //     reset,
+  //     formState: { errors ,isSubmitting},
+  //   } = useForm<UpdateTaskInput>({
+  //     resolver: zodResolver(UpdateTaskInputSchema),
+  //     defaultValues: {
+  //     title: initialTitle,
+  //     completed: initialCompleted,
+  //     priority: initialPriority, },
+  //   })
 
+  const [state, formAction, isPending] = useActionState(
+    updateTaskAction,
+    initialUpdateTaskState,
+  );
   const queryClient = useQueryClient();
 
-  const updateTaskMutation = useMutation({
-    mutationFn: updateTask,
+  const hasTaskData = Boolean(state.data);
 
-    onSuccess: () => {
-      queryClient.invalidateQueries({
+  useEffect(() => {
+    if (state.success && hasTaskData) {
+      toast.success(state.message);
+
+      void queryClient.invalidateQueries({
         queryKey: ['tasks'],
       });
 
       onOpenChange(false);
-    },
-  });
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (!title.trim()) {
-      return;
+    } else if (state.message) {
+      toast.error(state.message);
     }
-
-    updateTaskMutation.mutate({
-      id: taskId,
-      input: {
-        title: title.trim(),
-        completed,
-        priority,
-      },
-    });
-  }
+  }, [state.success, state.message, hasTaskData, queryClient, onOpenChange]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -76,7 +75,8 @@ export function EditTaskDialog({
           <DialogTitle>Edit Task</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form action={formAction} className="space-y-5">
+          <Input type="hidden" name="id" value={taskId} />
           <div className="space-y-2">
             <label
               htmlFor={`edit-title-${taskId}`}
@@ -87,10 +87,13 @@ export function EditTaskDialog({
 
             <Input
               id={`edit-title-${taskId}`}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              disabled={updateTaskMutation.isPending}
+              defaultValue={initialTitle}
+              name="title"
+              disabled={isPending}
             />
+            {!state.success && state.errors.title && (
+              <p>{state.errors.title[0]}</p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -103,43 +106,36 @@ export function EditTaskDialog({
 
             <select
               id={`edit-priority-${taskId}`}
-              value={priority}
-              onChange={(event) =>
-                setPriority(event.target.value as 'low' | 'medium' | 'high')
-              }
-              disabled={updateTaskMutation.isPending}
+              name="priority"
+              defaultValue={initialPriority}
+              disabled={isPending}
               className="w-full rounded-md border bg-background px-3 py-2 text-sm"
             >
               <option value="low">Low</option>
               <option value="medium">Medium</option>
               <option value="high">High</option>
             </select>
+            {!state.success && state.errors.priority && (
+              <p>{state.errors.priority[0]}</p>
+            )}
           </div>
 
           <label className="flex items-center gap-3 text-sm">
             <input
               type="checkbox"
-              checked={completed}
-              onChange={(event) => setCompleted(event.target.checked)}
-              disabled={updateTaskMutation.isPending}
+              name="completed"
+              defaultChecked={initialCompleted}
+              disabled={isPending}
             />
             Completed
           </label>
 
-          {updateTaskMutation.isError && (
-            <p className="text-sm text-destructive">
-              {updateTaskMutation.error instanceof Error
-                ? updateTaskMutation.error.message
-                : 'Failed to update task.'}
-            </p>
+          {state.message && !state.success && (
+            <p className="text-sm text-destructive">{state.message}</p>
           )}
 
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={!title.trim() || updateTaskMutation.isPending}
-          >
-            {updateTaskMutation.isPending ? 'Saving...' : 'Save Changes'}
+          <Button type="submit" className="w-full" disabled={isPending}>
+            {isPending ? 'Saving...' : 'Save Changes'}
           </Button>
         </form>
       </DialogContent>

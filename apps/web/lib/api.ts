@@ -1,3 +1,5 @@
+process.env.NEXT_PUBLIC_API_URL = 'http://localhost:4000';
+
 import { z } from 'zod';
 import {
   CreateTaskInput,
@@ -14,20 +16,21 @@ import {
   UpdateTaskResponseSchema,
   type TaskQuery,
 } from '@task-api/shared';
+import { ApiError } from './api-error';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 if (!API_URL) {
   throw new Error('NEXT_PUBLIC_API_URL is not configured');
 }
 
-type ApiError = {
-  success: false;
-  message: string;
-  errors?: {
-    field?: string;
-    message: string;
-  }[];
-};
+// type ApiError = {
+//   success: false;
+//   message: string;
+//   errors?: {
+//     field?: string;
+//     message: string;
+//   }[];
+// };
 
 async function apiFetch<T>(
   endpoint: string,
@@ -46,16 +49,15 @@ async function apiFetch<T>(
   const data: unknown = await response.json();
 
   if (response.status === 401) {
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.href = '/login';
-    throw new Error('Session expired. Please login again.');
+    throw new ApiError('Session expired. Please login again.', 401);
   }
 
   if (!response.ok) {
     const error = data as Partial<ApiError>;
 
-    throw new Error(
-      error.message || `API request failed with status ${response.status}`,
+    throw new ApiError(
+      error.message || 'Something went wrong.',
+      response.status,
     );
   }
 
@@ -110,12 +112,16 @@ export async function getTasks(
   );
 }
 
-export async function createTask(input: CreateTaskInput): Promise<Task> {
+export async function createTask(
+  input: CreateTaskInput,
+  options: RequestInit = {},
+): Promise<Task> {
   const validatedInput = CreateTaskInputSchema.parse(input);
 
   const response = await apiFetch(
     '/api/v1/tasks',
     {
+      ...options,
       method: 'POST',
       body: JSON.stringify(validatedInput),
     },
@@ -125,18 +131,22 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
   return response.task;
 }
 
-export async function updateTask({
-  id,
-  input,
-}: {
-  id: number;
-  input: UpdateTaskInput;
-}): Promise<Task> {
+export async function updateTask(
+  {
+    id,
+    input,
+  }: {
+    id: number;
+    input: UpdateTaskInput;
+  },
+  options: RequestInit = {},
+): Promise<Task> {
   const validatedInput = UpdateTaskInputSchema.parse(input);
 
   const response = await apiFetch(
     `/api/v1/tasks/${id}`,
     {
+      ...options,
       method: 'PUT',
       body: JSON.stringify(validatedInput),
     },
@@ -146,10 +156,14 @@ export async function updateTask({
   return response.task;
 }
 
-export async function deleteTask(id: number): Promise<Task> {
+export async function deleteTask(
+  id: number,
+  options: RequestInit = {},
+): Promise<z.infer<typeof DeleteTaskResponseSchema>['tasks']> {
   const response = await apiFetch(
     `/api/v1/tasks/${id}`,
     {
+      ...options,
       method: 'DELETE',
     },
     DeleteTaskResponseSchema,

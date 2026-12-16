@@ -29,5 +29,8 @@ export default defineConfig([
     '**/dist/**',
     '**/node_modules/**',
     '**/next-env.d.ts',
+    '**/coverage/**',
+    '**/node_modules/**',
+    '**/.next/**',
   ]),
 ]);

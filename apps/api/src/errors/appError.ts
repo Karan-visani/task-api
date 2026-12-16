@@ -30,9 +30,21 @@ export type FieldValidationError = {
 export class ValidationError extends AppError {
   errors: FieldValidationError[];
 
-  constructor(errors: FieldValidationError[]) {
-    super('Validation failed', 400);
+  constructor(errors: FieldValidationError[]);
+  constructor(message: string);
+  constructor(message: string, errors: FieldValidationError[]);
+  constructor(
+    messageOrErrors: string | FieldValidationError[],
+    errors?: FieldValidationError[],
+  ) {
+    super(
+      typeof messageOrErrors === 'string'
+        ? messageOrErrors
+        : 'Validation failed',
+      400,
+    );
     this.name = 'ValidationError';
-    this.errors = errors;
+    this.errors =
+      typeof messageOrErrors === 'string' ? (errors ?? []) : messageOrErrors;
   }
 }

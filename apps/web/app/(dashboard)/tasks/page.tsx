@@ -1,24 +1,15 @@
 'use client';
 
 import { TaskActions } from '@/components/tasks/task-actions';
+import { TaskCompletionToggle } from '@/components/tasks/task-completion-toggle';
 import { TaskDialog } from '@/components/tasks/task-dialog';
 import { Button } from '@/components/ui/button';
-import { getTasks } from '@/lib/api';
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useTasks } from '@/hooks/use-tasks';
 
 export default function TasksPage() {
   const [cursor, setCursor] = useState<number | undefined>();
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['tasks', { cursor }],
-    queryFn: () =>
-      getTasks({
-        cursor,
-        limit: 10,
-      }),
-    staleTime: 30_000,
-    retry: false,
-  });
+  const { data, isLoading, isError, error } = useTasks(cursor);
 
   if (isLoading) {
     return (
@@ -75,9 +66,13 @@ export default function TasksPage() {
               Priority: {task.priority}
             </p>
 
-            <p className="text-sm font-medium">
-              {task.completed ? 'Completed' : 'Pending'}
-            </p>
+            <TaskCompletionToggle
+              taskId={task.id}
+              title={task.title}
+              completed={task.completed}
+              priority={task.priority}
+            />
+
             <TaskActions
               taskId={task.id}
               title={task.title}

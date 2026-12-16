@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -12,8 +13,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-import { deleteTask } from '@/lib/api';
+import { deleteTaskAction } from '@/actions/deleteTaskAction';
+
 import { EditTaskDialog } from './edit-task-dialog';
+import { initialDeleteTaskState } from '@/actions/deleteTaskTypes';
 
 type TaskActionsProps = {
   taskId: number;
@@ -33,12 +36,28 @@ export function TaskActions({
   const queryClient = useQueryClient();
 
   const deleteTaskMutation = useMutation({
-    mutationFn: deleteTask,
+    mutationFn: async (id: number) => {
+      const formData = new FormData();
+      formData.append('id', String(id));
 
-    onSuccess: () => {
-      queryClient.invalidateQueries({
+      return deleteTaskAction(initialDeleteTaskState, formData);
+    },
+
+    onSuccess: async (result) => {
+      if (!result.success) {
+        toast.error(result.message);
+        return;
+      }
+
+      await queryClient.invalidateQueries({
         queryKey: ['tasks'],
       });
+
+      toast.success('Task deleted successfully!');
+    },
+
+    onError: () => {
+      toast.error('Something went wrong while deleting the task.');
     },
   });
 
