@@ -233,8 +233,10 @@ describe('TaskDialog integration tests with MSW', () => {
       expect(screen.queryByText('Create New Task')).not.toBeInTheDocument();
     });
 
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: ['tasks'],
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: ['tasks'],
+      });
     });
 
     await openDialog(user);
