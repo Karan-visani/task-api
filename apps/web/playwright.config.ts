@@ -42,7 +42,7 @@ export default defineConfig({
     },
     {
       command: 'pnpm dev --hostname 127.0.0.1',
-      url: 'http://localhost:3000',
+      url: 'http://127.0.0.1:3000/login',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: {
