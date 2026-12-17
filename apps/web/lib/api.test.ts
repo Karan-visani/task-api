@@ -204,4 +204,16 @@ describe('task API client', () => {
       status: 500,
     });
   });
+
+  it('reports a missing API URL only when a request is attempted', async () => {
+    vi.stubEnv('NEXT_PUBLIC_API_URL', '');
+
+    try {
+      await expect(getTasks()).rejects.toThrow(
+        'NEXT_PUBLIC_API_URL is not configured',
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

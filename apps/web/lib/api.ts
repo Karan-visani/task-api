@@ -22,11 +22,6 @@ import {
   ReorderTasksResponseSchema,
 } from '@task-api/shared/src';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
-if (!API_URL) {
-  throw new Error('NEXT_PUBLIC_API_URL is not configured');
-}
-
 // type ApiError = {
 //   success: false;
 //   message: string;
@@ -41,7 +36,12 @@ async function apiFetch<T>(
   options: RequestInit = {},
   schema?: z.ZodType<T>,
 ): Promise<T> {
-  const response = await fetch(`${API_URL}${endpoint}`, {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!apiUrl) {
+    throw new Error('NEXT_PUBLIC_API_URL is not configured');
+  }
+
+  const response = await fetch(`${apiUrl}${endpoint}`, {
     ...options,
     credentials: 'include',
     headers: {
