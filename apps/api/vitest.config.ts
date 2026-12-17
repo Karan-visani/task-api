@@ -6,7 +6,6 @@ const testEnvPath = path.resolve(__dirname, '.env.test');
 
 const result = dotenv.config({
   path: testEnvPath,
-  override: true,
 });
 
 if (result.error) {
