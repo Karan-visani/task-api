@@ -130,8 +130,8 @@ describe('TaskDialog', () => {
     expect(priorityInput).toHaveValue('high');
   });
 
-  // 5. Validation error
-  it('displays validation errors returned by the Server Action', async () => {
+  // 5. Client-side validation
+  it('displays validation errors without calling the Server Action', async () => {
     vi.mocked(createTaskAction).mockResolvedValue(failureResponse);
 
     renderTaskDialog();
@@ -142,8 +142,8 @@ describe('TaskDialog', () => {
 
     expect(await screen.findByText('Title is required')).toBeInTheDocument();
 
-    expect(screen.getByText('Invalid input.')).toBeInTheDocument();
-    expect(toastError).toHaveBeenCalledWith('Invalid input.');
+    expect(createTaskAction).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   // 6. Pending state
@@ -216,6 +216,11 @@ describe('TaskDialog', () => {
     renderTaskDialog();
 
     const user = await openTaskDialog();
+
+    await user.type(
+      screen.getByLabelText('Task title'),
+      'Complete Week 12 Testing',
+    );
 
     await user.click(screen.getByRole('button', { name: 'Add Task' }));
 

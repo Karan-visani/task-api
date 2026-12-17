@@ -1,13 +1,69 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import type { DragEndEvent } from '@dnd-kit/core';
 
 import TasksPage from './page';
-import { getTasks } from '@/lib/api';
+import { getTasks, reorderTasks } from '@/lib/api';
+import { toast } from 'sonner';
 
 // Mock API
 vi.mock('@/lib/api', () => ({
   getTasks: vi.fn(),
+  reorderTasks: vi.fn(),
+}));
+
+vi.mock('sonner', () => ({
+  toast: {
+    error: vi.fn(),
+    success: vi.fn(),
+  },
+}));
+
+vi.mock('@dnd-kit/core', () => ({
+  DndContext: ({
+    children,
+    onDragEnd,
+  }: {
+    children: ReactNode;
+    onDragEnd: (event: DragEndEvent) => void;
+  }) => (
+    <div>
+      {children}
+      <button
+        type="button"
+        onClick={() =>
+          onDragEnd({
+            active: { id: 1 },
+            over: { id: 2 },
+          } as DragEndEvent)
+        }
+      >
+        Simulate reorder
+      </button>
+    </div>
+  ),
+  closestCenter: vi.fn(),
+  KeyboardSensor: vi.fn(),
+  PointerSensor: vi.fn(),
+  useSensor: vi.fn(),
+  useSensors: vi.fn(),
+}));
+
+vi.mock('@/components/tasks/sortable-task-row', () => ({
+  SortableTaskRow: ({
+    task,
+  }: {
+    task: { title: string; priority: string };
+  }) => (
+    <div>
+      <h2>{task.title}</h2>
+      <p>Priority: {task.priority}</p>
+      <div data-testid="task-completion-toggle" />
+      <div data-testid="task-actions" />
+    </div>
+  ),
 }));
 
 // Mock child components to isolate TasksPage
@@ -68,6 +124,10 @@ function renderTasksPage() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(reorderTasks).mockResolvedValue({
+    success: true,
+    message: 'Tasks reordered successfully',
+  });
 });
 
 describe('TasksPage', () => {
@@ -185,5 +245,46 @@ describe('TasksPage', () => {
     expect(
       await screen.findByText('Complete Playwright Testing'),
     ).toBeInTheDocument();
+  });
+
+  it('submits the reordered IDs when moving a task within one owner', async () => {
+    vi.mocked(getTasks).mockResolvedValue(mockTasksResponse);
+
+    renderTasksPage();
+
+    await screen.findByText('Complete RTL Testing');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Simulate reorder' }),
+    );
+
+    await waitFor(() => {
+      expect(reorderTasks).toHaveBeenCalledWith({ taskIds: [2, 1] });
+    });
+  });
+
+  it('prevents moving tasks between different owners', async () => {
+    const [firstTask, secondTask] = mockTasksResponse.data;
+    if (!firstTask || !secondTask) {
+      throw new Error('Expected two tasks for the cross-owner test.');
+    }
+
+    vi.mocked(getTasks).mockResolvedValue({
+      ...mockTasksResponse,
+      data: [firstTask, { ...secondTask, userId: 2 }],
+    });
+
+    renderTasksPage();
+
+    await screen.findByText('Complete RTL Testing');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Simulate reorder' }),
+    );
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        'Tasks can only be reordered within the same user.',
+      );
+    });
+    expect(reorderTasks).not.toHaveBeenCalled();
   });
 });

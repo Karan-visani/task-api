@@ -1,5 +1,9 @@
 import { Request, Response } from 'express';
-import { CreateTaskInput, UpdateTaskInput } from '@task-api/shared';
+import {
+  CreateTaskInput,
+  ReorderTasksInput,
+  UpdateTaskInput,
+} from '@task-api/shared';
 
 import * as taskService from '../services/task.service';
 
@@ -50,5 +54,18 @@ export const deleteTask = async (
     success: true,
     message: 'Task deleted successfully',
     tasks: task,
+  });
+};
+
+export const reorderTasks = async (
+  req: Request<Record<string, never>, unknown, ReorderTasksInput>,
+  res: Response,
+) => {
+  const tasks = await taskService.reorderTasks(req.body, req.user!);
+
+  res.json({
+    success: true,
+    message: 'Tasks reordered successfully',
+    tasks,
   });
 };

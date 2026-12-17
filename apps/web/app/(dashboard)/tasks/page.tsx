@@ -1,15 +1,44 @@
 'use client';
 
-import { TaskActions } from '@/components/tasks/task-actions';
-import { TaskCompletionToggle } from '@/components/tasks/task-completion-toggle';
-import { TaskDialog } from '@/components/tasks/task-dialog';
-import { Button } from '@/components/ui/button';
 import { useState } from 'react';
+
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  arrayMove,
+} from '@dnd-kit/sortable';
+
+import { TaskDialog } from '@/components/tasks/task-dialog';
+import { SortableTaskRow } from '@/components/tasks/sortable-task-row';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
+
 import { useTasks } from '@/hooks/use-tasks';
+import { useReorderTasks } from '@/hooks/use-reorder-tasks';
 
 export default function TasksPage() {
   const [cursor, setCursor] = useState<number | undefined>();
+
   const { data, isLoading, isError, error } = useTasks(cursor);
+  const reorderMutation = useReorderTasks(cursor);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
 
   if (isLoading) {
     return (
@@ -18,6 +47,7 @@ export default function TasksPage() {
       </div>
     );
   }
+
   if (isError) {
     return (
       <div className="p-8">
@@ -27,8 +57,38 @@ export default function TasksPage() {
     );
   }
 
-  const tasks = data?.data;
+  const tasks = data?.data ?? [];
   const nextCursor = data?.nextCursor;
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = tasks.findIndex((task) => task.id === active.id);
+
+    const newIndex = tasks.findIndex((task) => task.id === over.id);
+
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    const activeTask = tasks[oldIndex];
+    const overTask = tasks[newIndex];
+
+    if (!activeTask || !overTask) return;
+
+    if (activeTask.userId !== overTask.userId) {
+      toast.error('Tasks can only be reordered within the same user.');
+      return;
+    }
+
+    const reorderedTasks = arrayMove(tasks, oldIndex, newIndex);
+
+    reorderMutation.mutate({
+      taskIds: reorderedTasks
+        .filter((task) => task.userId === activeTask.userId)
+        .map((task) => task.id),
+    });
+  }
 
   return (
     <div className="p-8">
@@ -43,7 +103,7 @@ export default function TasksPage() {
         <TaskDialog />
       </div>
 
-      {tasks?.length === 0 && (
+      {tasks.length === 0 && (
         <div className="p-10 text-center">
           <h2 className="font-medium">No tasks yet</h2>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -53,34 +113,24 @@ export default function TasksPage() {
       )}
 
       <div className="overflow-hidden rounded-xl border">
-        {tasks?.map((task, index) => (
-          <div
-            key={task.title}
-            className={`flex items-center justify-between p-5 ${
-              index !== tasks.length - 1 ? 'border-b' : ''
-            }`}
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext
+            items={tasks.map((task) => task.id)}
+            strategy={verticalListSortingStrategy}
           >
-            <h2 className="font-medium">{task.title}</h2>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              Priority: {task.priority}
-            </p>
-
-            <TaskCompletionToggle
-              taskId={task.id}
-              title={task.title}
-              completed={task.completed}
-              priority={task.priority}
-            />
-
-            <TaskActions
-              taskId={task.id}
-              title={task.title}
-              completed={task.completed}
-              priority={task.priority}
-            />
-          </div>
-        ))}
+            {tasks.map((task, index) => (
+              <SortableTaskRow
+                key={task.id}
+                task={task}
+                isLast={index === tasks.length - 1}
+              />
+            ))}
+          </SortableContext>
+        </DndContext>
 
         {nextCursor != null && (
           <div className="flex justify-center p-4">

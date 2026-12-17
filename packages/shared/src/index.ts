@@ -97,3 +97,16 @@ export const MeResponseSchema = z.object({
 });
 
 export type MeResponse = z.infer<typeof MeResponseSchema>;
+
+export const ReorderTasksInputSchema = z.object({
+  taskIds: z.array(z.number().int().positive()).min(1),
+});
+
+export type ReorderTasksInput = z.infer<typeof ReorderTasksInputSchema>;
+
+export const ReorderTasksResponseSchema = z.object({
+  success: z.literal(true),
+  message: z.string(),
+});
+
+export type ReorderTasksResponse = z.infer<typeof ReorderTasksResponseSchema>;

@@ -1,5 +1,3 @@
-process.env.NEXT_PUBLIC_API_URL = 'http://localhost:4000';
-
 import { z } from 'zod';
 import {
   CreateTaskInput,
@@ -8,6 +6,8 @@ import {
   DeleteTaskResponseSchema,
   LoginResponseSchema,
   MeResponseSchema,
+  type ReorderTasksInput,
+  ReorderTasksInputSchema,
   SignupResponseSchema,
   Task,
   TaskListResponseSchema,
@@ -17,6 +17,10 @@ import {
   type TaskQuery,
 } from '@task-api/shared';
 import { ApiError } from './api-error';
+import {
+  ReorderTasksResponse,
+  ReorderTasksResponseSchema,
+} from '@task-api/shared/src';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 if (!API_URL) {
@@ -199,4 +203,19 @@ export async function getMe() {
   const response = await apiFetch('/api/v1/auth/me', {}, MeResponseSchema);
 
   return response.user;
+}
+
+export async function reorderTasks(
+  input: ReorderTasksInput,
+): Promise<ReorderTasksResponse> {
+  const validatedInput = ReorderTasksInputSchema.parse(input);
+
+  return apiFetch(
+    '/api/v1/tasks/reorder',
+    {
+      method: 'PATCH',
+      body: JSON.stringify(validatedInput),
+    },
+    ReorderTasksResponseSchema,
+  );
 }

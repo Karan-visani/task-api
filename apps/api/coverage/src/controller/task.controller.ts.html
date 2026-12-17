@@ -36,7 +36,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>15/15</span>
+                <span class='fraction'>18/18</span>
             </div>
         
             
@@ -50,14 +50,14 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>5/5</span>
+                <span class='fraction'>6/6</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>15/15</span>
+                <span class='fraction'>18/18</span>
             </div>
         
             
@@ -159,14 +159,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">4x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -175,9 +169,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">7x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">7x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -205,93 +196,102 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">&nbsp;
-import { Request, Response } from "express";
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import { Request, Response } from 'express';
 import {
   CreateTaskInput,
+  ReorderTasksInput,
   UpdateTaskInput,
-} from "@task-api/shared";
+} from '@task-api/shared';
 &nbsp;
-import * as taskService from "../services/task.service";
+import * as taskService from '../services/task.service';
 &nbsp;
 export const getTasks = async (req: Request, res: Response) =&gt; {
   const result = await taskService.getTasks(req.user!, req.query);
   res.json(result);
 };
 &nbsp;
-export const getTask = async (
-  req: Request&lt;{ id: string }&gt;,
-  res: Response
-) =&gt; {
-  const task = await taskService.getTask(
-    Number(req.params.id),
-    req.user!
-  );
+export const getTask = async (req: Request&lt;{ id: string }&gt;, res: Response) =&gt; {
+  const task = await taskService.getTask(Number(req.params.id), req.user!);
 &nbsp;
   res.json({ success: true, task });
 };
 &nbsp;
 export const createTask = async (
   req: Request&lt;Record&lt;string, never&gt;, unknown, CreateTaskInput&gt;,
-  res: Response
+  res: Response,
 ) =&gt; {
-  const task = await taskService.createTask(
-    req.body,
-    req.user!.id
-  );
+  const task = await taskService.createTask(req.body, req.user!.id);
 &nbsp;
   res.status(201).json({ success: true, task });
 };
 &nbsp;
 export const putTask = async (
   req: Request&lt;{ id: string }, unknown, UpdateTaskInput&gt;,
-  res: Response
+  res: Response,
 ) =&gt; {
   const task = await taskService.putTask(
     Number(req.params.id),
     req.body,
-    req.user!
+    req.user!,
   );
 &nbsp;
   res.status(200).json({
     success: true,
-    message: "Task updated successfully",
+    message: 'Task updated successfully',
     task,
   });
 };
 &nbsp;
 export const deleteTask = async (
   req: Request&lt;{ id: string }&gt;,
-  res: Response
+  res: Response,
 ) =&gt; {
-  const task = await taskService.deleteTask(
-    Number(req.params.id),
-    req.user!
-  );
+  const task = await taskService.deleteTask(Number(req.params.id), req.user!);
 &nbsp;
   res.status(200).json({
     success: true,
-    message: "Task deleted successfully",
+    message: 'Task deleted successfully',
     tasks: task,
   });
 };
-&nbsp;</pre></td></tr></table></pre>
+&nbsp;
+export const reorderTasks = async (
+  req: Request&lt;Record&lt;string, never&gt;, unknown, ReorderTasksInput&gt;,
+  res: Response,
+) =&gt; {
+  const tasks = await taskService.reorderTasks(req.body, req.user!);
+&nbsp;
+  res.json({
+    success: true,
+    message: 'Tasks reordered successfully',
+    tasks,
+  });
+};</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
             </div><!-- /wrapper -->
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://vitest.dev/" target="_blank" rel="noopener noreferrer">Vitest</a>
-                at 2026-12-16T17:10:30.884Z
+                at 2026-12-17T10:17:16.271Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import prisma from '../config/database';
-import { NotFoundError } from '../errors/appError';
+import { BadRequestError, NotFoundError } from '../errors/appError';
 
 import {
   getTasks,
@@ -8,10 +8,12 @@ import {
   createTask,
   putTask,
   deleteTask,
+  reorderTasks,
 } from './task.service';
 
 vi.mock('../config/database', () => ({
   default: {
+    $transaction: vi.fn(),
     task: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -114,10 +116,10 @@ describe('getTasks', () => {
 
     expect(mockPrisma.task.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
-          userId: 1,
-          id: { lt: 20 },
-        },
+        where: { userId: 1 },
+        cursor: { id: 20 },
+        skip: 1,
+        orderBy: [{ sortOrder: 'desc' }, { id: 'desc' }],
       }),
     );
   });
@@ -136,11 +138,10 @@ describe('getTasks', () => {
 
     expect(mockPrisma.task.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
-          userId: 1,
-          id: { gt: 20 },
-        },
-        orderBy: { id: 'asc' },
+        where: { userId: 1 },
+        cursor: { id: 20 },
+        skip: 1,
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       }),
     );
   });
@@ -209,7 +210,11 @@ describe('getTask', () => {
 
 describe('createTask', () => {
   it('should create a task for the given user', async () => {
+    mockPrisma.task.findFirst.mockResolvedValue({ sortOrder: 3 } as never);
     mockPrisma.task.create.mockResolvedValue(sampleTask as never);
+    mockPrisma.$transaction.mockImplementation((callback) =>
+      callback(mockPrisma),
+    );
 
     const input = {
       title: 'Complete internship project',
@@ -224,6 +229,7 @@ describe('createTask', () => {
       data: {
         ...input,
         userId: 1,
+        sortOrder: 4,
       },
     });
   });
@@ -334,5 +340,132 @@ describe('deleteTask', () => {
     expect(mockPrisma.task.delete).toHaveBeenCalledWith({
       where: { id: 10 },
     });
+  });
+});
+
+describe('reorderTasks', () => {
+  const taskA = { ...sampleTask, id: 10, sortOrder: 1 };
+  const taskB = { ...sampleTask, id: 11, sortOrder: 2 };
+  const taskC = { ...sampleTask, id: 12, sortOrder: 3 };
+
+  beforeEach(() => {
+    mockPrisma.$transaction.mockImplementation((callback) =>
+      callback(mockPrisma),
+    );
+  });
+
+  it('rejects an empty task list', async () => {
+    await expect(
+      reorderTasks({ taskIds: [] }, regularUser),
+    ).rejects.toBeInstanceOf(BadRequestError);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects duplicate task IDs before opening a transaction', async () => {
+    await expect(
+      reorderTasks({ taskIds: [10, 10] }, regularUser),
+    ).rejects.toBeInstanceOf(BadRequestError);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects missing or unowned task IDs', async () => {
+    mockPrisma.task.findMany.mockResolvedValueOnce([] as never);
+
+    await expect(
+      reorderTasks({ taskIds: [999] }, regularUser),
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    expect(mockPrisma.task.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: [999] },
+        userId: regularUser.id,
+      },
+    });
+    expect(mockPrisma.task.update).not.toHaveBeenCalled();
+  });
+
+  it('allows admins to look up all owners but rejects mixed-owner lists', async () => {
+    mockPrisma.task.findMany.mockResolvedValueOnce([
+      taskA,
+      { ...taskB, userId: 3 },
+    ] as never);
+
+    await expect(
+      reorderTasks({ taskIds: [taskA.id, taskB.id] }, adminUser),
+    ).rejects.toBeInstanceOf(BadRequestError);
+
+    expect(mockPrisma.task.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [taskA.id, taskB.id] } },
+    });
+    expect(mockPrisma.task.update).not.toHaveBeenCalled();
+  });
+
+  it('reorders one owner while preserving unselected task positions', async () => {
+    const reorderedTasks = [
+      { ...taskC, sortOrder: 1 },
+      taskB,
+      { ...taskA, sortOrder: 3 },
+    ];
+
+    mockPrisma.task.findMany
+      .mockResolvedValueOnce([taskA, taskC] as never)
+      .mockResolvedValueOnce([taskA, taskB, taskC] as never)
+      .mockResolvedValueOnce(reorderedTasks as never);
+    mockPrisma.task.update.mockResolvedValue({} as never);
+
+    const result = await reorderTasks(
+      { taskIds: [taskC.id, taskA.id] },
+      regularUser,
+    );
+
+    expect(result).toEqual(reorderedTasks);
+    expect(mockPrisma.task.findMany).toHaveBeenNthCalledWith(1, {
+      where: { id: { in: [taskC.id, taskA.id] }, userId: regularUser.id },
+    });
+    expect(mockPrisma.task.findMany).toHaveBeenNthCalledWith(2, {
+      where: { userId: taskA.userId },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    });
+    expect(mockPrisma.task.update).toHaveBeenCalledTimes(3);
+    expect(mockPrisma.task.update).toHaveBeenNthCalledWith(1, {
+      where: { id: taskC.id },
+      data: { sortOrder: 1 },
+    });
+    expect(mockPrisma.task.update).toHaveBeenNthCalledWith(2, {
+      where: { id: taskB.id },
+      data: { sortOrder: 2 },
+    });
+    expect(mockPrisma.task.update).toHaveBeenNthCalledWith(3, {
+      where: { id: taskA.id },
+      data: { sortOrder: 3 },
+    });
+  });
+
+  it('rejects if a requested task disappears from the owner list before reordering', async () => {
+    mockPrisma.task.findMany
+      .mockResolvedValueOnce([taskA, taskC] as never)
+      .mockResolvedValueOnce([taskA, taskB] as never);
+
+    await expect(
+      reorderTasks({ taskIds: [taskA.id, taskC.id] }, regularUser),
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    expect(mockPrisma.task.update).not.toHaveBeenCalled();
+  });
+
+  it('propagates a task update failure from the transaction', async () => {
+    mockPrisma.task.findMany
+      .mockResolvedValueOnce([taskA] as never)
+      .mockResolvedValueOnce([taskA] as never);
+    mockPrisma.task.update.mockRejectedValue(
+      new Error('transaction update failed'),
+    );
+
+    await expect(
+      reorderTasks({ taskIds: [taskA.id] }, regularUser),
+    ).rejects.toThrow('transaction update failed');
+
+    expect(mockPrisma.task.findMany).toHaveBeenCalledTimes(2);
+    expect(mockPrisma.task.update).toHaveBeenCalledOnce();
   });
 });

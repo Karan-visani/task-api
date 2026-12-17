@@ -115,7 +115,7 @@ describe('TaskDialog integration tests with MSW', () => {
   });
 
   // 2. Invalid input validation
-  it('displays validation errors without sending an API request', async () => {
+  it('displays client-side validation errors without sending an API request', async () => {
     const user = userEvent.setup();
 
     let requestReceived = false;
@@ -137,7 +137,7 @@ describe('TaskDialog integration tests with MSW', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add Task' }));
 
-    expect(await screen.findByText('Invalid input.')).toBeInTheDocument();
+    expect(await screen.findByText('Title is required')).toBeInTheDocument();
 
     expect(requestReceived).toBe(false);
   });

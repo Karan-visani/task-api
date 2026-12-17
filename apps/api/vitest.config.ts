@@ -28,6 +28,7 @@ if (databaseName !== 'task_api_test_db') {
 
 export default defineConfig({
   test: {
+    fileParallelism: false,
     globalSetup: ['./src/tests/global-setup.ts'],
 
     exclude: ['**/node_modules/**', '**/dist/**'],
