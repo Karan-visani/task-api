@@ -19,7 +19,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "typecheck": "pnpm -r exec tsc --noEmit",
+    "typecheck": "pnpm --filter @task-api/shared build && pnpm -r exec tsc --noEmit",
     "prepare": "husky"
   },
   "devDependencies": {
