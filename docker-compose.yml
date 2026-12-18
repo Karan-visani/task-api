@@ -1,16 +1,127 @@
 services:
+  # ==========================================
+  # PostgreSQL Database
+  # ==========================================
   postgres:
-    image: postgres:18
-    container_name: task-api-postgres
+    image: postgres:17-alpine
+    container_name: task-postgres-compose
     restart: unless-stopped
+
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a local .env file}'
-      POSTGRES_DB: task_api_db
+      POSTGRES_USER: taskuser
+      POSTGRES_PASSWORD: taskpass
+      POSTGRES_DB: taskdb
+
     ports:
-      - '5433:5432'
+      - '5434:5432'
+
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - postgres-data:/var/lib/postgresql/data
+
+    networks:
+      - task-network
+
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U taskuser -d taskdb']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # ==========================================
+  # Database Migrations and Seeding
+  # ==========================================
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: builder
+
+    container_name: task-migrate
+
+    environment:
+      DATABASE_URL: postgresql://taskuser:taskpass@postgres:5432/taskdb
+
+    command: >
+      sh -c "pnpm --filter api exec prisma migrate deploy &&
+             pnpm --filter api seed"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    networks:
+      - task-network
+
+    restart: 'no'
+
+  # ==========================================
+  # Express API
+  # ==========================================
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+
+    container_name: task-api-compose
+    restart: unless-stopped
+
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://taskuser:taskpass@postgres:5432/taskdb
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
+      FRONTEND_URL: http://localhost:3000
+
+    ports:
+      - '4002:4000'
+
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+    networks:
+      - task-network
+
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ==========================================
+  # Next.js Frontend
+  # ==========================================
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4002
+
+    container_name: task-web-compose
+    restart: unless-stopped
+
+    ports:
+      - '3000:3000'
+
+    depends_on:
+      api:
+        condition: service_healthy
+
+    networks:
+      - task-network
+
+# ==========================================
+# Shared Network and Persistent Volume
+# ==========================================
+networks:
+  task-network:
+    driver: bridge
 
 volumes:
-  postgres_data:
+  postgres-data:
