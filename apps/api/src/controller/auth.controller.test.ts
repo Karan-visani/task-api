@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Request, Response } from 'express';
 
 vi.mock('../config/database', () => ({
@@ -47,6 +47,10 @@ describe('Auth Controller Unit Tests', () => {
     };
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   describe('login', () => {
     it('should return 401 if user does not exist', async () => {
       vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
@@ -92,6 +96,7 @@ describe('Auth Controller Unit Tests', () => {
     });
 
     it('should login successfully and set authentication cookie', async () => {
+      vi.stubEnv('NODE_ENV', 'production');
       vi.mocked(prisma.user.findUnique).mockResolvedValue({
         id: 1,
         name: 'Test User',
@@ -117,8 +122,19 @@ describe('Auth Controller Unit Tests', () => {
         'mock-jwt-token',
         expect.objectContaining({
           httpOnly: true,
+          secure: true,
           sameSite: 'lax',
+          maxAge: 60 * 60 * 1000,
         }),
+      );
+      expect(jwt.sign).toHaveBeenCalledWith(
+        {
+          id: 1,
+          email: 'test@example.com',
+          role: 'user',
+        },
+        expect.any(String),
+        { expiresIn: '1h' },
       );
 
       expect(res.status).toHaveBeenCalledWith(201);

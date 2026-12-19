@@ -3,8 +3,16 @@ import { z } from 'zod';
 import { safeAction } from './safeAction';
 import { ApiError } from '@/lib/api-error';
 
+const { mockRedirect } = vi.hoisted(() => ({
+  mockRedirect: vi.fn(),
+}));
+
 vi.mock('next/headers', () => ({
   cookies: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  redirect: mockRedirect,
 }));
 
 const TestSchema = z.object({
@@ -15,6 +23,9 @@ const mockGet = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockRedirect.mockImplementation((destination: string) => {
+    throw new Error(`NEXT_REDIRECT:${destination}`);
+  });
 
   vi.mocked(cookies).mockResolvedValue({
     get: mockGet,
@@ -66,24 +77,19 @@ describe('safeAction', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it('should reject requests without an authentication token', async () => {
+  it('redirects unauthenticated requests to login', async () => {
     mockGet.mockReturnValue(undefined);
 
     const handler = vi.fn();
 
-    const result = await safeAction({
-      schema: TestSchema,
-      input: { name: 'Karan' },
-      handler,
-    });
-
-    expect(result.success).toBe(false);
-
-    if (result.success) {
-      throw new Error('Expected the action to fail.');
-    }
-
-    expect(result.message).toBe('You must be logged in.');
+    await expect(
+      safeAction({
+        schema: TestSchema,
+        input: { name: 'Karan' },
+        handler,
+      }),
+    ).rejects.toThrow('NEXT_REDIRECT:/login');
+    expect(mockRedirect).toHaveBeenCalledWith('/login');
     expect(handler).not.toHaveBeenCalled();
   });
 
@@ -110,8 +116,23 @@ describe('safeAction', () => {
     expect(result.message).not.toContain('Database connection failed');
   });
 
+  it('redirects to login when the API session has expired', async () => {
+    const handler = vi
+      .fn()
+      .mockRejectedValue(new ApiError('Invalid or expired token', 401));
+
+    await expect(
+      safeAction({
+        schema: TestSchema,
+        input: { name: 'Karan' },
+        handler,
+      }),
+    ).rejects.toThrow('NEXT_REDIRECT:/login?session=expired');
+
+    expect(mockRedirect).toHaveBeenCalledWith('/login?session=expired');
+  });
+
   it.each([
-    [401, 'Session expired. Please login again.'],
     [403, "You don't have permission to perform this action."],
     [404, 'Requested resource was not found.'],
     [500, 'Something went wrong. Please try again.'],

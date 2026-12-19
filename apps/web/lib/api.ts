@@ -37,30 +37,90 @@ async function apiFetch<T>(
   schema?: z.ZodType<T>,
 ): Promise<T> {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-  if (!apiUrl) {
+  const isBrowser = typeof window !== 'undefined';
+
+  if (!isBrowser && !apiUrl) {
     throw new Error('NEXT_PUBLIC_API_URL is not configured');
   }
 
-  const response = await fetch(`${apiUrl}${endpoint}`, {
-    ...options,
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
+  const requestUrl = isBrowser
+    ? `${window.location.origin}${endpoint}`
+    : `${apiUrl}${endpoint}`;
 
-  const data: unknown = await response.json();
+  let response: Response;
+
+  try {
+    response = await fetch(requestUrl, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new ApiError(
+        'Unable to connect to the server. Please try again.',
+        0,
+      );
+    }
+
+    throw error;
+  }
+
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch {
+    if (response.ok) {
+      throw new ApiError(
+        'The server returned an invalid response.',
+        response.status,
+      );
+    }
+    data = null;
+  }
+
+  const errorMessage =
+    typeof data === 'object' &&
+    data !== null &&
+    'message' in data &&
+    typeof data.message === 'string'
+      ? data.message
+      : undefined;
 
   if (response.status === 401) {
-    throw new ApiError('Session expired. Please login again.', 401);
+    if (endpoint.endsWith('/auth/login')) {
+      throw new ApiError(errorMessage || 'Invalid email or password', 401);
+    }
+
+    const isUnauthenticated =
+      errorMessage === 'Authentication cookie is missing';
+    const reason = isUnauthenticated ? 'unauthenticated' : 'expired';
+
+    if (isBrowser) {
+      window.dispatchEvent(
+        new CustomEvent('auth:unauthorized', {
+          detail: { reason },
+        }),
+      );
+    }
+
+    throw new ApiError(
+      isUnauthenticated
+        ? 'You must be logged in.'
+        : 'Session expired. Please login again.',
+      401,
+    );
   }
 
   if (!response.ok) {
-    const error = data as Partial<ApiError>;
-
     throw new ApiError(
-      error.message || 'Something went wrong.',
+      errorMessage ||
+        (response.status >= 500
+          ? 'The server is temporarily unavailable. Please try again.'
+          : 'Something went wrong.'),
       response.status,
     );
   }

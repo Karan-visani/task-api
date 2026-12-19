@@ -1,5 +1,6 @@
 import { DashboardHeader } from '../../components/ui/layout/dashboard-header';
 import { Sidebar } from '@/components/ui/layout/Sidebar';
+import { SessionExpiredRedirect } from '@/components/ui/layout/session-expired-redirect';
 
 export default function DashboardLayout({
   children,
@@ -8,6 +9,7 @@ export default function DashboardLayout({
 }) {
   return (
     <div className="flex min-h-screen">
+      <SessionExpiredRedirect />
       <Sidebar />
 
       <div className="flex flex-1 flex-col">

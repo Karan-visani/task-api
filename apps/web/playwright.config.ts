@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const webPort = process.env.PLAYWRIGHT_WEB_PORT ?? '3000';
+const apiPort = process.env.PLAYWRIGHT_API_PORT ?? '4000';
+
 export default defineConfig({
   testDir: './e2e',
 
@@ -12,7 +15,7 @@ export default defineConfig({
   reporter: 'html',
 
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: `http://127.0.0.1:${webPort}`,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
@@ -36,17 +39,20 @@ export default defineConfig({
   webServer: [
     {
       command: 'pnpm --filter api dev:e2e',
-      url: 'http://127.0.0.1:4000/health',
-      reuseExistingServer: !process.env.CI,
-      timeout: 120_000,
-    },
-    {
-      command: 'pnpm dev --hostname 127.0.0.1',
-      url: 'http://127.0.0.1:3000/login',
+      url: `http://127.0.0.1:${apiPort}/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: {
-        NEXT_PUBLIC_API_URL: 'http://localhost:4000',
+        PORT: apiPort,
+      },
+    },
+    {
+      command: `pnpm dev --hostname 127.0.0.1 --port ${webPort}`,
+      url: `http://127.0.0.1:${webPort}/login`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        NEXT_PUBLIC_API_URL: `http://127.0.0.1:${apiPort}`,
       },
     },
   ],
