@@ -24,9 +24,6 @@ RUN pnpm install --frozen-lockfile
 COPY apps/web ./apps/web
 COPY packages/shared ./packages/shared
 
-# Build shared package
-RUN pnpm --filter @task-api/shared build
-
 # API URL embedded into the Next.js client bundle
 ARG NEXT_PUBLIC_API_URL=http://localhost:4000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
