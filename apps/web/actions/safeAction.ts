@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import type { ActionResult } from './action-types';
 import { ApiError } from '@/lib/api-error';
 
@@ -38,12 +39,7 @@ export async function safeAction<TSchema extends z.ZodType, TResult>(
   const token = cookieStore.get('token');
 
   if (!token) {
-    return {
-      success: false,
-      message: 'You must be logged in.',
-      data: null,
-      errors: {},
-    };
+    redirect('/login');
   }
 
   const validation = options.schema.safeParse(options.input);
@@ -69,6 +65,10 @@ export async function safeAction<TSchema extends z.ZodType, TResult>(
       data: result,
     };
   } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      redirect('/login?session=expired');
+    }
+
     const message = mapError(error);
 
     return {

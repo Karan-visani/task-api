@@ -2,12 +2,83 @@ import prisma from '../config/database';
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import app from '../app';
+import { randomUUID } from 'node:crypto';
 
 describe('Authentication tests', () => {
+  it('allows the configured frontend origin with credentialed CORS', async () => {
+    const origin = process.env.FRONTEND_URL;
+    if (!origin) {
+      throw new Error('FRONTEND_URL is not configured for API tests');
+    }
+
+    const response = await request(app)
+      .options('/api/v1/auth/login')
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'POST');
+
+    expect(response.status).toBe(204);
+    expect(response.headers['access-control-allow-origin']).toBe(origin);
+    expect(response.headers['access-control-allow-credentials']).toBe('true');
+  });
+
+  it('supports signup, login, /me, and logout with an HTTP-only cookie', async () => {
+    const email = `auth-flow-${randomUUID()}@example.com`;
+    const agent = request.agent(app);
+
+    try {
+      const signup = await agent.post('/api/v1/auth/signup').send({
+        name: 'Authentication Flow User',
+        email,
+        password: 'password123',
+      });
+
+      expect(signup.status).toBe(201);
+
+      const login = await agent.post('/api/v1/auth/login').send({
+        email,
+        password: 'password123',
+      });
+
+      expect(login.status).toBe(201);
+      const loginCookie = login.headers['set-cookie']?.[0];
+      if (!loginCookie) {
+        throw new Error('Login response did not set an authentication cookie');
+      }
+      expect(loginCookie).toContain('HttpOnly');
+      expect(loginCookie).toContain('Path=/');
+      expect(loginCookie).toContain('SameSite=Lax');
+      expect(loginCookie).not.toContain('Domain=');
+
+      const me = await agent.get('/api/v1/auth/me');
+      expect(me.status).toBe(200);
+      expect(me.body.user).toMatchObject({
+        name: 'Authentication Flow User',
+        email,
+      });
+
+      const logout = await agent.post('/api/v1/auth/logout');
+      expect(logout.status).toBe(200);
+      const logoutCookie = logout.headers['set-cookie']?.[0];
+      if (!logoutCookie) {
+        throw new Error(
+          'Logout response did not clear the authentication cookie',
+        );
+      }
+      expect(logoutCookie).toContain('token=;');
+
+      const afterLogout = await agent.get('/api/v1/auth/me');
+      expect(afterLogout.status).toBe(401);
+      expect(afterLogout.body.message).toBe('Authentication cookie is missing');
+    } finally {
+      await prisma.user.deleteMany({ where: { email } });
+    }
+  });
+
   it('should return 401 when token is missing', async () => {
     const response = await request(app).get('/api/v1/tasks');
 
     expect(response.status).toBe(401);
+    expect(response.body.message).toBe('Authentication cookie is missing');
     expect(response.body.success).toBe(false);
   });
 
@@ -17,6 +88,7 @@ describe('Authentication tests', () => {
       .set('Cookie', 'token=invalid-token');
 
     expect(response.status).toBe(401);
+    expect(response.body.message).toBe('Invalid or expired token');
     expect(response.body.success).toBe(false);
   });
 
@@ -246,6 +318,7 @@ describe('Authentication tests', () => {
       .set('Cookie', `token=${expiredToken}`);
 
     expect(response.status).toBe(401);
+    expect(response.body.message).toBe('Invalid or expired token');
   });
 
   it('should return 401 for incorrect login credentials', async () => {
@@ -255,6 +328,7 @@ describe('Authentication tests', () => {
     });
 
     expect(response.status).toBe(401);
+    expect(response.body.message).toBe('Invalid email or password');
   });
 
   it('should allow a user to update their own task', async () => {

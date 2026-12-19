@@ -13,7 +13,7 @@ import {
   updateTask,
 } from './api';
 
-const API_URL = 'http://localhost:4000';
+const API_URL = window.location.origin;
 
 const task = {
   id: 1,
@@ -173,17 +173,63 @@ describe('task API client', () => {
     });
   });
 
-  it('normalizes unauthorized and other API errors', async () => {
+  it('preserves invalid-login messages instead of treating them as expired sessions', async () => {
     server.use(
-      http.get(`${API_URL}/api/v1/tasks`, () =>
-        HttpResponse.json({ message: 'Unauthorized' }, { status: 401 }),
+      http.post(`${API_URL}/api/v1/auth/login`, () =>
+        HttpResponse.json(
+          { success: false, message: 'Invalid email or password' },
+          { status: 401 },
+        ),
       ),
     );
+
+    await expect(
+      login('test@example.com', 'wrong-password'),
+    ).rejects.toMatchObject({
+      message: 'Invalid email or password',
+      status: 401,
+    });
+  });
+
+  it('distinguishes missing authentication cookies from expired sessions', async () => {
+    const unauthorized = vi.fn();
+    window.addEventListener('auth:unauthorized', unauthorized, { once: true });
+
+    server.use(
+      http.get(`${API_URL}/api/v1/tasks`, () =>
+        HttpResponse.json(
+          { success: false, message: 'Invalid or expired token' },
+          { status: 401 },
+        ),
+      ),
+    );
+
     await expect(getTasks()).rejects.toMatchObject({
       message: 'Session expired. Please login again.',
       status: 401,
     });
+    expect(unauthorized).toHaveBeenCalledOnce();
+    const unauthorizedEvent = unauthorized.mock.calls[0]?.[0];
+    if (!(unauthorizedEvent instanceof CustomEvent)) {
+      throw new Error('Session handler did not receive an unauthorized event');
+    }
+    expect(unauthorizedEvent.detail).toEqual({ reason: 'expired' });
 
+    server.use(
+      http.get(`${API_URL}/api/v1/auth/me`, () =>
+        HttpResponse.json(
+          { success: false, message: 'Authentication cookie is missing' },
+          { status: 401 },
+        ),
+      ),
+    );
+    await expect(getMe()).rejects.toMatchObject({
+      message: 'You must be logged in.',
+      status: 401,
+    });
+  });
+
+  it('normalizes other API errors', async () => {
     server.use(
       http.get(`${API_URL}/api/v1/tasks`, () =>
         HttpResponse.json({ message: 'Access denied' }, { status: 403 }),
@@ -200,20 +246,20 @@ describe('task API client', () => {
       ),
     );
     await expect(getTasks()).rejects.toMatchObject({
-      message: 'Something went wrong.',
+      message: 'The server is temporarily unavailable. Please try again.',
       status: 500,
     });
   });
 
-  it('reports a missing API URL only when a request is attempted', async () => {
-    vi.stubEnv('NEXT_PUBLIC_API_URL', '');
+  it('reports a useful message when the API cannot be reached', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
+    vi.stubGlobal('fetch', fetchMock);
 
-    try {
-      await expect(getTasks()).rejects.toThrow(
-        'NEXT_PUBLIC_API_URL is not configured',
-      );
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    await expect(getTasks()).rejects.toMatchObject({
+      message: 'Unable to connect to the server. Please try again.',
+      status: 0,
+    });
+
+    vi.unstubAllGlobals();
   });
 });

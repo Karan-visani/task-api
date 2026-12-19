@@ -31,6 +31,8 @@ const navigation = [
 export const Sidebar = () => {
   const router = useRouter();
   const [isAdmin, setIsAdmin] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     getMe()
@@ -43,10 +45,18 @@ export const Sidebar = () => {
   }, []);
 
   async function handleLogout() {
+    setLogoutError('');
+    setIsLoggingOut(true);
+
     try {
       await logout();
+      router.replace('/login');
+    } catch (error) {
+      setLogoutError(
+        error instanceof Error ? error.message : 'Unable to log out.',
+      );
     } finally {
-      router.push('/login');
+      setIsLoggingOut(false);
     }
   }
   return (
@@ -79,13 +89,19 @@ export const Sidebar = () => {
       </nav>
 
       <div className="border-t p-4">
+        {logoutError && (
+          <p className="mb-2 text-sm text-destructive" role="alert">
+            {logoutError}
+          </p>
+        )}
         <Button
           variant="ghost"
           className="w-full justify-start"
           onClick={handleLogout}
+          disabled={isLoggingOut}
         >
           <LogOut className="size-4" />
-          Logout
+          {isLoggingOut ? 'Logging out...' : 'Logout'}
         </Button>
       </div>
     </aside>
