@@ -15,6 +15,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/task_api_test_db?schema=public
       JWT_SECRET: ci-test-secret
+      FRONTEND_URL: http://localhost:3000,http://localhost:3001
 
     services:
       postgres:

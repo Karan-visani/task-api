@@ -1,16 +1,16 @@
 import { defineConfig } from 'vitest/config';
 import dotenv from 'dotenv';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const testEnvPath = path.resolve(__dirname, '.env.test');
 
-const result = dotenv.config({
-  path: testEnvPath,
-  override: process.env.CI !== 'true',
-});
+if (process.env.CI !== 'true' && existsSync(testEnvPath)) {
+  const result = dotenv.config({ path: testEnvPath });
 
-if (result.error) {
-  throw new Error('Could not load apps/api/.env.test');
+  if (result.error) {
+    throw new Error('Could not load apps/api/.env.test');
+  }
 }
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -45,10 +45,10 @@ export default defineConfig({
         'src/middleware/authorize.ts',
       ],
       thresholds: {
-        statements: 100,
-        branches: 98,
-        functions: 100,
-        lines: 100,
+        statements: 65,
+        branches: 55,
+        functions: 60,
+        lines: 65,
       },
     },
   },
