@@ -22,6 +22,7 @@ export const TaskSchema = z.object({
   completed: z.boolean(),
   priority: z.enum(['low', 'medium', 'high']),
   userId: z.number(),
+  dueDate: z.iso.datetime().nullable(),
 });
 export type Task = z.infer<typeof TaskSchema>;
 
@@ -34,13 +35,18 @@ export const TaskWithUserSchema = TaskSchema.extend({
 export const CreateTaskInputSchema = TaskSchema.omit({
   id: true,
   userId: true,
+}).extend({
+  dueDate: z.coerce.date().nullable().optional(),
 });
 
 export type CreateTaskInput = z.infer<typeof CreateTaskInputSchema>;
+export type CreateTaskInputRaw = z.input<typeof CreateTaskInputSchema>;
 
 export const UpdateTaskInputSchema = TaskSchema.omit({
   id: true,
   userId: true,
+}).extend({
+  dueDate: z.coerce.date().nullable().optional(),
 });
 
 export type UpdateTaskInput = z.infer<typeof UpdateTaskInputSchema>;
@@ -110,3 +116,26 @@ export const ReorderTasksResponseSchema = z.object({
 });
 
 export type ReorderTasksResponse = z.infer<typeof ReorderTasksResponseSchema>;
+
+export const CreateUploadUrlInputSchema = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  mimeType: z.enum([
+    'application/pdf',
+    'image/png',
+    'image/jpeg',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ]),
+  size: z
+    .number()
+    .int()
+    .positive()
+    .max(5 * 1024 * 1024),
+});
+
+export type CreateUploadUrlInput = z.infer<typeof CreateUploadUrlInputSchema>;
+
+export const ConfirmUploadInputSchema = z.object({
+  objectKey: z.string().min(1).max(500),
+});
+
+export type ConfirmUploadInput = z.infer<typeof ConfirmUploadInputSchema>;

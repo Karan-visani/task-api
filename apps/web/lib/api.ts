@@ -36,7 +36,8 @@ async function apiFetch<T>(
   options: RequestInit = {},
   schema?: z.ZodType<T>,
 ): Promise<T> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+  const apiUrl =
+    process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL;
   const isBrowser = typeof window !== 'undefined';
 
   if (!isBrowser && !apiUrl) {

@@ -36,6 +36,7 @@ describe('useReorderTasks', () => {
           completed: false,
           priority: 'medium',
           userId: 1,
+          dueDate: null,
           user: { name: 'Owner one' },
         },
         {
@@ -44,6 +45,7 @@ describe('useReorderTasks', () => {
           completed: false,
           priority: 'low',
           userId: 2,
+          dueDate: null,
           user: { name: 'Owner two' },
         },
         {
@@ -52,6 +54,7 @@ describe('useReorderTasks', () => {
           completed: false,
           priority: 'high',
           userId: 1,
+          dueDate: null,
           user: { name: 'Owner one' },
         },
       ],

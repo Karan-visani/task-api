@@ -88,6 +88,7 @@ const mockTasksResponse = {
       completed: false,
       priority: 'high' as const,
       userId: 1,
+      dueDate: null,
       user: { name: 'Test User' },
     },
     {
@@ -96,6 +97,7 @@ const mockTasksResponse = {
       completed: false,
       priority: 'medium' as const,
       userId: 1,
+      dueDate: null,
       user: { name: 'Test User' },
     },
   ],
@@ -219,6 +221,7 @@ describe('TasksPage', () => {
             completed: false,
             priority: 'low',
             userId: 1,
+            dueDate: null,
             user: { name: 'Test User' },
           },
         ],

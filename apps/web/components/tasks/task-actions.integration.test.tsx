@@ -33,6 +33,7 @@ const task = {
   completed: false,
   priority: 'high' as const,
   userId: 1,
+  dueDate: null,
 };
 
 function renderTaskActions() {
@@ -54,6 +55,7 @@ function renderTaskActions() {
         title={task.title}
         completed={task.completed}
         priority={task.priority}
+        dueDate={task.dueDate}
       />
     </QueryClientProvider>,
   );

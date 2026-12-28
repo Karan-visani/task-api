@@ -27,7 +27,8 @@ async function proxyRequest(request: NextRequest) {
     );
   }
 
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+  const apiUrl =
+    process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL;
   if (!apiUrl) {
     return NextResponse.json(
       { success: false, message: 'The API server is not configured.' },
@@ -79,12 +80,20 @@ async function proxyRequest(request: NextRequest) {
   const responseHeaders = new Headers();
   const responseContentType = upstream.headers.get('content-type');
   const setCookie = upstream.headers.get('set-cookie');
+  const cacheStatus = upstream.headers.get('x-cache');
+  const responseTime = upstream.headers.get('x-response-time');
 
   if (responseContentType) {
     responseHeaders.set('content-type', responseContentType);
   }
   if (setCookie) {
     responseHeaders.set('set-cookie', setCookie);
+  }
+  if (cacheStatus) {
+    responseHeaders.set('x-cache', cacheStatus);
+  }
+  if (responseTime) {
+    responseHeaders.set('x-response-time', responseTime);
   }
 
   return new Response(upstream.body, {

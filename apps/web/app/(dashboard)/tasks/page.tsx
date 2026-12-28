@@ -26,8 +26,10 @@ import { toast } from 'sonner';
 
 import { useTasks } from '@/hooks/use-tasks';
 import { useReorderTasks } from '@/hooks/use-reorder-tasks';
+import { useTaskEvents } from '@/hooks/use-task-events';
 
 export default function TasksPage() {
+  useTaskEvents();
   const [cursor, setCursor] = useState<number | undefined>();
 
   const { data, isLoading, isError, error } = useTasks(cursor);

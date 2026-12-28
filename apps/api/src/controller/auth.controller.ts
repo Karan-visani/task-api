@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import prisma from '../config/database';
 import bcrypt from 'bcrypt';
-import { env } from '../config/env';
+import { env, isCookieSecure } from '../config/env';
 
 export const login = async (req: Request, res: Response) => {
   const { email, password } = req.body;
@@ -45,7 +45,7 @@ export const login = async (req: Request, res: Response) => {
 
   res.cookie('token', token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isCookieSecure(),
     sameSite: 'lax',
     maxAge: 60 * 60 * 1000,
   });
@@ -98,7 +98,7 @@ export const signup = async (req: Request, res: Response) => {
 export const logout = async (req: Request, res: Response) => {
   res.clearCookie('token', {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isCookieSecure(),
     sameSite: 'lax',
   });
 

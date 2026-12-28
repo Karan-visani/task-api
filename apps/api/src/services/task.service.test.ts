@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import prisma from '../config/database';
 import { BadRequestError, NotFoundError } from '../errors/appError';
+import { syncTaskReminder } from './task-reminder.service';
 
 import {
   getTasks,
@@ -24,6 +25,16 @@ vi.mock('../config/database', () => ({
   },
 }));
 
+vi.mock('../config/redis', () => ({
+  default: {
+    del: vi.fn().mockResolvedValue(0),
+  },
+}));
+
+vi.mock('./task-reminder.service', () => ({
+  syncTaskReminder: vi.fn().mockResolvedValue(undefined),
+}));
+
 const mockPrisma = vi.mocked(prisma, { deep: true });
 
 const regularUser = {
@@ -42,6 +53,7 @@ const sampleTask = {
   completed: false,
   priority: 'high' as const,
   userId: 1,
+  dueDate: null,
 };
 
 beforeEach(() => {
@@ -228,19 +240,45 @@ describe('createTask', () => {
     expect(mockPrisma.task.create).toHaveBeenCalledWith({
       data: {
         ...input,
+        dueDate: null,
         userId: 1,
         sortOrder: 4,
       },
     });
+    expect(syncTaskReminder).toHaveBeenCalledWith(sampleTask);
+  });
+
+  it('creates a task with a future deadline and syncs its reminder', async () => {
+    const dueDate = new Date(Date.now() + 3_600_000);
+    const task = { ...sampleTask, dueDate };
+    mockPrisma.task.findFirst.mockResolvedValue({ sortOrder: 0 } as never);
+    mockPrisma.task.create.mockResolvedValue(task as never);
+    mockPrisma.$transaction.mockImplementation((callback) =>
+      callback(mockPrisma),
+    );
+
+    await createTask(
+      {
+        title: task.title,
+        completed: false,
+        priority: task.priority,
+        dueDate,
+      },
+      task.userId,
+    );
+
+    expect(syncTaskReminder).toHaveBeenCalledWith(task);
   });
 });
 
 describe('putTask', () => {
-  it('should update an existing task', async () => {
-    mockPrisma.task.findFirst.mockResolvedValue(sampleTask as never);
+  it('preserves an existing deadline when updating task details', async () => {
+    const dueDate = new Date('2030-01-01T16:00:00.000Z');
+    const existingTask = { ...sampleTask, dueDate };
+    const updatedTask = { ...existingTask, title: 'Updated task' };
+    mockPrisma.task.findFirst.mockResolvedValue(existingTask as never);
     mockPrisma.task.update.mockResolvedValue({
-      ...sampleTask,
-      title: 'Updated task',
+      ...updatedTask,
     } as never);
 
     const input = {
@@ -252,11 +290,41 @@ describe('putTask', () => {
     const result = await putTask(10, input, regularUser);
 
     expect(result.title).toBe('Updated task');
+    expect(result.dueDate).toEqual(dueDate);
 
     expect(mockPrisma.task.update).toHaveBeenCalledWith({
       where: { id: 10 },
       data: input,
     });
+    expect(syncTaskReminder).toHaveBeenCalledWith(updatedTask, existingTask);
+  });
+
+  it('preserves an existing deadline when only the priority changes', async () => {
+    const dueDate = new Date('2030-01-01T16:00:00.000Z');
+    const existingTask = { ...sampleTask, dueDate };
+    const updatedTask = { ...existingTask, priority: 'low' as const };
+    mockPrisma.task.findFirst.mockResolvedValue(existingTask as never);
+    mockPrisma.task.update.mockResolvedValue(updatedTask as never);
+
+    await putTask(
+      10,
+      {
+        title: existingTask.title,
+        completed: existingTask.completed,
+        priority: 'low',
+      },
+      regularUser,
+    );
+
+    expect(mockPrisma.task.update).toHaveBeenCalledWith({
+      where: { id: 10 },
+      data: {
+        title: existingTask.title,
+        completed: existingTask.completed,
+        priority: 'low',
+      },
+    });
+    expect(syncTaskReminder).toHaveBeenCalledWith(updatedTask, existingTask);
   });
 
   it('should throw NotFoundError if task does not exist', async () => {
@@ -298,6 +366,10 @@ describe('putTask', () => {
     expect(mockPrisma.task.findFirst).toHaveBeenCalledWith({
       where: { id: 10 },
     });
+    expect(syncTaskReminder).toHaveBeenCalledWith(
+      { ...sampleTask, title: 'Admin updated task' },
+      sampleTask,
+    );
   });
 });
 
@@ -313,6 +385,7 @@ describe('deleteTask', () => {
     expect(mockPrisma.task.delete).toHaveBeenCalledWith({
       where: { id: 10 },
     });
+    expect(syncTaskReminder).toHaveBeenCalledWith(null, sampleTask);
   });
 
   it('should throw NotFoundError if task does not exist', async () => {

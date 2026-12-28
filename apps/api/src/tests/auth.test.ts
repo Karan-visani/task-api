@@ -6,19 +6,32 @@ import { randomUUID } from 'node:crypto';
 
 describe('Authentication tests', () => {
   it('allows the configured frontend origin with credentialed CORS', async () => {
-    const origin = process.env.FRONTEND_URL;
-    if (!origin) {
+    const origins = process.env.FRONTEND_URL?.split(',').map((origin) =>
+      origin.trim(),
+    );
+    if (!origins?.length) {
       throw new Error('FRONTEND_URL is not configured for API tests');
     }
 
-    const response = await request(app)
+    for (const origin of origins) {
+      const response = await request(app)
+        .options('/api/v1/auth/login')
+        .set('Origin', origin)
+        .set('Access-Control-Request-Method', 'POST');
+
+      expect(response.status).toBe(204);
+      expect(response.headers['access-control-allow-origin']).toBe(origin);
+      expect(response.headers['access-control-allow-credentials']).toBe('true');
+    }
+
+    const rejectedOrigin = await request(app)
       .options('/api/v1/auth/login')
-      .set('Origin', origin)
+      .set('Origin', 'http://unconfigured.example.test')
       .set('Access-Control-Request-Method', 'POST');
 
-    expect(response.status).toBe(204);
-    expect(response.headers['access-control-allow-origin']).toBe(origin);
-    expect(response.headers['access-control-allow-credentials']).toBe('true');
+    expect(
+      rejectedOrigin.headers['access-control-allow-origin'],
+    ).toBeUndefined();
   });
 
   it('supports signup, login, /me, and logout with an HTTP-only cookie', async () => {

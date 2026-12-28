@@ -6,7 +6,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { CreateTaskInputSchema, type CreateTaskInput } from '@task-api/shared';
+import {
+  CreateTaskInputSchema,
+  type CreateTaskInput,
+  type CreateTaskInputRaw,
+} from '@task-api/shared';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -30,12 +34,13 @@ export function TaskDialog() {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<CreateTaskInput>({
+  } = useForm<CreateTaskInputRaw, unknown, CreateTaskInput>({
     resolver: zodResolver(CreateTaskInputSchema),
     defaultValues: {
       title: '',
       priority: 'medium',
       completed: false,
+      dueDate: undefined,
     },
   });
 
@@ -62,6 +67,10 @@ export function TaskDialog() {
 
     formData.set('title', values.title);
     formData.set('priority', values.priority);
+
+    if (values.dueDate) {
+      formData.set('dueDate', values.dueDate.toISOString());
+    }
 
     startTransition(() => {
       formAction(formData);
@@ -143,6 +152,24 @@ export function TaskDialog() {
             <p className="text-sm text-destructive">{state.message}</p>
           )}
 
+          <div className="space-y-2">
+            <label htmlFor="dueDate" className="text-sm font-medium">
+              Deadline (optional)
+            </label>
+
+            <Input
+              id="dueDate"
+              type="datetime-local"
+              disabled={isPending}
+              {...register('dueDate', {
+                setValueAs: (value) => (value ? new Date(value) : undefined),
+              })}
+            />
+
+            {errors.dueDate && (
+              <p className="text-sm text-red-500">{errors.dueDate.message}</p>
+            )}
+          </div>
           <Button type="submit" className="w-full" disabled={isPending}>
             {isPending ? 'Creating...' : 'Add Task'}
           </Button>

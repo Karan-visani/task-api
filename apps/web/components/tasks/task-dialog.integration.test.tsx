@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse, delay } from 'msw';
@@ -96,6 +96,9 @@ describe('TaskDialog integration tests with MSW', () => {
     );
 
     await user.selectOptions(screen.getByLabelText('Priority'), 'high');
+    fireEvent.change(screen.getByLabelText('Deadline (optional)'), {
+      target: { value: '2030-01-02T09:30' },
+    });
 
     await user.click(screen.getByRole('button', { name: 'Add Task' }));
 
@@ -104,6 +107,7 @@ describe('TaskDialog integration tests with MSW', () => {
         title: 'Complete MSW Testing',
         priority: 'high',
         completed: false,
+        dueDate: new Date('2030-01-02T09:30').toISOString(),
       });
     });
 
@@ -169,9 +173,11 @@ describe('TaskDialog integration tests with MSW', () => {
 
     expect(screen.getByText('Create New Task')).toBeInTheDocument();
 
-    expect(toast.error).toHaveBeenCalledWith(
-      'Something went wrong. Please try again.',
-    );
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        'Something went wrong. Please try again.',
+      );
+    });
   });
 
   // 4. Pending submission
