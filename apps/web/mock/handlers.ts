@@ -9,6 +9,7 @@ export const mockTasksResponse = TaskListResponseSchema.parse({
       completed: false,
       priority: 'high',
       userId: 1,
+      dueDate: null,
       user: { name: 'Test User' },
     },
     {
@@ -17,6 +18,7 @@ export const mockTasksResponse = TaskListResponseSchema.parse({
       completed: false,
       priority: 'medium',
       userId: 1,
+      dueDate: null,
       user: { name: 'Test User' },
     },
   ],

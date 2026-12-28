@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { AuthPayload } from '../types/auth';
 import prisma from '../config/database';
-import { env } from '../config/env';
+import { env, isCookieSecure } from '../config/env';
 
 export const authenticate = async (
   req: Request,
@@ -56,7 +56,7 @@ export const authenticate = async (
   } catch {
     res.clearCookie('token', {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isCookieSecure(),
       sameSite: 'lax',
     });
 

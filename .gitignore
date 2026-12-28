@@ -5,3 +5,11 @@ dist/
 /src/generated/prisma
 # Database backups
 *.dump
+
+# Local environment files
+apps/api/.env
+apps/api/.env.test
+
+# Temporary upload test files
+test-upload.pdf
+test-upload.txt

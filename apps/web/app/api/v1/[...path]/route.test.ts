@@ -7,6 +7,7 @@ describe('same-origin API proxy', () => {
 
   beforeEach(() => {
     vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.test');
+    vi.stubEnv('API_INTERNAL_URL', '');
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockReset();
   });
@@ -23,6 +24,8 @@ describe('same-origin API proxy', () => {
         headers: {
           'content-type': 'application/json',
           'set-cookie': 'token=signed-token; Path=/; HttpOnly; SameSite=Lax',
+          'x-cache': 'HIT',
+          'x-response-time': '12.34ms',
         },
       }),
     );
@@ -53,6 +56,31 @@ describe('same-origin API proxy', () => {
     expect(response.status).toBe(201);
     expect(response.headers.get('set-cookie')).toContain('HttpOnly');
     expect(response.headers.get('set-cookie')).toContain('SameSite=Lax');
+    expect(response.headers.get('x-cache')).toBe('HIT');
+    expect(response.headers.get('x-response-time')).toBe('12.34ms');
+  });
+
+  it('uses the runtime internal API URL when configured', async () => {
+    vi.stubEnv('API_INTERNAL_URL', 'http://api:4000');
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+
+    await POST(
+      new NextRequest('http://frontend.example.test/api/v1/auth/login', {
+        method: 'POST',
+        headers: { origin: 'http://frontend.example.test' },
+        body: JSON.stringify({ email: 'user@example.com', password: 'pass' }),
+      }),
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      new URL('http://api:4000/api/v1/auth/login'),
+      expect.any(Object),
+    );
   });
 
   it('rejects cross-origin state-changing requests', async () => {

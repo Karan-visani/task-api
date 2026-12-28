@@ -15,6 +15,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/task_api_test_db?schema=public
       JWT_SECRET: ci-test-secret
+      FRONTEND_URL: http://localhost:3000,http://localhost:3001
+      REDIS_URL: redis://127.0.0.1:6379
 
     services:
       postgres:
@@ -27,6 +29,15 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d task_api_test_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5

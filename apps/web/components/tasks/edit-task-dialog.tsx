@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useEffect } from 'react';
+import { startTransition, useActionState, useEffect, useMemo } from 'react';
+import type { FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import {
@@ -23,6 +24,7 @@ type EditTaskDialogProps = {
   initialTitle: string;
   initialCompleted: boolean;
   initialPriority: 'low' | 'medium' | 'high';
+  initialDueDate: string | null;
 };
 
 export function EditTaskDialog({
@@ -32,30 +34,51 @@ export function EditTaskDialog({
   initialTitle,
   initialCompleted,
   initialPriority,
+  initialDueDate,
 }: EditTaskDialogProps) {
-  // const {
-  //     register,
-  //     handleSubmit,
-  //     reset,
-  //     formState: { errors ,isSubmitting},
-  //   } = useForm<UpdateTaskInput>({
-  //     resolver: zodResolver(UpdateTaskInputSchema),
-  //     defaultValues: {
-  //     title: initialTitle,
-  //     completed: initialCompleted,
-  //     priority: initialPriority, },
-  //   })
-
   const [state, formAction, isPending] = useActionState(
     updateTaskAction,
     initialUpdateTaskState,
   );
+
   const queryClient = useQueryClient();
 
-  const hasTaskData = Boolean(state.data);
+  const formattedDueDate = useMemo(() => {
+    if (!initialDueDate) return '';
+
+    const date = new Date(initialDueDate);
+
+    if (Number.isNaN(date.getTime())) return '';
+
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+  }, [initialDueDate]);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const formData = new FormData(event.currentTarget);
+    const dueDate = formData.get('dueDate');
+
+    if (typeof dueDate === 'string' && dueDate) {
+      const parsedDate = new Date(dueDate);
+
+      if (Number.isNaN(parsedDate.getTime())) {
+        toast.error('Please enter a valid deadline.');
+        return;
+      }
+
+      formData.set('dueDate', parsedDate.toISOString());
+    }
+
+    startTransition(() => {
+      formAction(formData);
+    });
+  }
 
   useEffect(() => {
-    if (state.success && hasTaskData) {
+    if (state.success && state.data) {
       toast.success(state.message);
 
       void queryClient.invalidateQueries({
@@ -66,7 +89,7 @@ export function EditTaskDialog({
     } else if (state.message) {
       toast.error(state.message);
     }
-  }, [state.success, state.message, hasTaskData, queryClient, onOpenChange]);
+  }, [state.success, state.data, state.message, queryClient, onOpenChange]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -75,8 +98,9 @@ export function EditTaskDialog({
           <DialogTitle>Edit Task</DialogTitle>
         </DialogHeader>
 
-        <form action={formAction} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <Input type="hidden" name="id" value={taskId} />
+
           <div className="space-y-2">
             <label
               htmlFor={`edit-title-${taskId}`}
@@ -86,13 +110,17 @@ export function EditTaskDialog({
             </label>
 
             <Input
+              key={`title-${taskId}`}
               id={`edit-title-${taskId}`}
               defaultValue={initialTitle}
               name="title"
               disabled={isPending}
             />
-            {!state.success && state.errors.title && (
-              <p>{state.errors.title[0]}</p>
+
+            {!state.success && state.errors?.title && (
+              <p className="text-sm text-destructive">
+                {state.errors.title[0]}
+              </p>
             )}
           </div>
 
@@ -105,6 +133,7 @@ export function EditTaskDialog({
             </label>
 
             <select
+              key={`priority-${taskId}`}
               id={`edit-priority-${taskId}`}
               name="priority"
               defaultValue={initialPriority}
@@ -115,13 +144,41 @@ export function EditTaskDialog({
               <option value="medium">Medium</option>
               <option value="high">High</option>
             </select>
-            {!state.success && state.errors.priority && (
-              <p>{state.errors.priority[0]}</p>
+
+            {!state.success && state.errors?.priority && (
+              <p className="text-sm text-destructive">
+                {state.errors.priority[0]}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <label
+              htmlFor={`edit-dueDate-${taskId}`}
+              className="text-sm font-medium"
+            >
+              Deadline (optional)
+            </label>
+
+            <Input
+              key={`dueDate-${taskId}-${initialDueDate ?? 'empty'}`}
+              id={`edit-dueDate-${taskId}`}
+              type="datetime-local"
+              name="dueDate"
+              defaultValue={formattedDueDate}
+              disabled={isPending}
+            />
+
+            {!state.success && state.errors?.dueDate && (
+              <p className="text-sm text-destructive">
+                {state.errors.dueDate[0]}
+              </p>
             )}
           </div>
 
           <label className="flex items-center gap-3 text-sm">
             <input
+              key={`completed-${taskId}`}
               type="checkbox"
               name="completed"
               defaultChecked={initialCompleted}

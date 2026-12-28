@@ -13,11 +13,16 @@ export const createTaskAction = async (
 ): Promise<ActionResult<Task>> => {
   const titleValue = formData.get('title');
   const priorityValue = formData.get('priority');
+  const dueDateValue = formData.get('dueDate');
 
   const input = {
     title: typeof titleValue === 'string' ? titleValue : '',
     priority: typeof priorityValue === 'string' ? priorityValue : '',
     completed: formData.get('completed') === 'on',
+    dueDate:
+      typeof dueDateValue === 'string' && dueDateValue
+        ? dueDateValue
+        : undefined,
   };
 
   return safeAction({

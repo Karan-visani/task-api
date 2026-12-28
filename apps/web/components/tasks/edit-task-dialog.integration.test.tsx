@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse, delay } from 'msw';
@@ -34,6 +34,7 @@ const originalTask = {
   completed: false,
   priority: 'medium' as const,
   userId: 1,
+  dueDate: null,
 };
 
 const updatedTask = {
@@ -42,6 +43,7 @@ const updatedTask = {
   completed: true,
   priority: 'high' as const,
   userId: 1,
+  dueDate: null,
 };
 
 // Harness allows us to test the dialog's open/close behaviour.
@@ -57,6 +59,7 @@ function TestHarness() {
         initialTitle={originalTask.title}
         initialCompleted={originalTask.completed}
         initialPriority={originalTask.priority}
+        initialDueDate={originalTask.dueDate}
       />
       {!open && <p>Dialog closed</p>}
     </>
@@ -125,6 +128,9 @@ describe('EditTaskDialog integration tests with MSW', () => {
     );
 
     await user.selectOptions(screen.getByLabelText('Priority'), 'high');
+    fireEvent.change(screen.getByLabelText('Deadline (optional)'), {
+      target: { value: '2030-01-02T09:30' },
+    });
 
     await user.click(screen.getByLabelText('Completed'));
 
@@ -138,6 +144,7 @@ describe('EditTaskDialog integration tests with MSW', () => {
       title: 'Master React Testing',
       priority: 'high',
       completed: true,
+      dueDate: new Date('2030-01-02T09:30').toISOString(),
     });
 
     await waitFor(() => {

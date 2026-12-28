@@ -15,6 +15,7 @@ type TaskCompletedToggleProps = {
   title: string;
   completed: boolean;
   priority: 'low' | 'medium' | 'high';
+  dueDate: string | null;
 };
 
 type TaskListResponse = z.infer<typeof TaskListResponseSchema>;
@@ -24,6 +25,7 @@ export const TaskCompletionToggle = ({
   title,
   completed,
   priority,
+  dueDate,
 }: TaskCompletedToggleProps) => {
   const queryClient = useQueryClient();
 
@@ -44,6 +46,7 @@ export const TaskCompletionToggle = ({
       formData.append('title', title);
       formData.append('priority', priority);
       formData.append('completed', nextCompleted ? 'on' : 'off');
+      formData.append('dueDate', dueDate ?? '');
 
       const result = await updateTaskAction(initialUpdateTaskState, formData);
 

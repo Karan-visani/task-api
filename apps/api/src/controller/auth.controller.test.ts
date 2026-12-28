@@ -26,11 +26,13 @@ vi.mock('jsonwebtoken', () => ({
 import prisma from '../config/database';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { env } from '../config/env';
 import { login, signup, logout, getMe } from './auth.controller';
 
 describe('Auth Controller Unit Tests', () => {
   let req: Partial<Request>;
   let res: Partial<Response>;
+  const originalCookieSecure = env.COOKIE_SECURE;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -48,6 +50,7 @@ describe('Auth Controller Unit Tests', () => {
   });
 
   afterEach(() => {
+    env.COOKIE_SECURE = originalCookieSecure;
     vi.unstubAllEnvs();
   });
 
@@ -142,6 +145,38 @@ describe('Auth Controller Unit Tests', () => {
         success: true,
         message: 'Login Successful',
       });
+    });
+
+    it('allows local HTTP cookies when explicitly configured in production mode', async () => {
+      env.COOKIE_SECURE = false;
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        id: 1,
+        name: 'Test User',
+        email: 'test@example.com',
+        passwordHash: 'hashed-password',
+        role: 'user',
+        createdAt: null,
+      });
+      vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+      vi.mocked(jwt.sign).mockReturnValue('mock-jwt-token' as never);
+
+      req.body = {
+        email: 'test@example.com',
+        password: 'password123',
+      };
+
+      await login(req as Request, res as Response);
+
+      expect(res.cookie).toHaveBeenCalledWith(
+        'token',
+        'mock-jwt-token',
+        expect.objectContaining({
+          httpOnly: true,
+          secure: false,
+          sameSite: 'lax',
+        }),
+      );
     });
   });
 

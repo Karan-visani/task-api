@@ -1,10 +1,12 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
 import { TaskActions } from '@/components/tasks/task-actions';
 import { TaskCompletionToggle } from '@/components/tasks/task-completion-toggle';
+import { TaskAttachments } from '@/components/tasks/task-attachments';
 
 import type { Task } from '@task-api/shared';
 
@@ -12,6 +14,8 @@ type SortableTaskRowProps = {
   task: Task;
   isLast: boolean;
 };
+
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 export function SortableTaskRow({ task, isLast }: SortableTaskRowProps) {
   const {
@@ -31,6 +35,44 @@ export function SortableTaskRow({ task, isLast }: SortableTaskRowProps) {
     opacity: isDragging ? 0.5 : 1,
   };
 
+  const dueDate = task.dueDate ? new Date(task.dueDate) : null;
+  const dueDateTimestamp = dueDate?.getTime() ?? null;
+  const [currentTime, setCurrentTime] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (
+      dueDateTimestamp === null ||
+      task.completed ||
+      (currentTime !== null && currentTime > dueDateTimestamp)
+    ) {
+      return;
+    }
+
+    const delay = Math.min(
+      Math.max(dueDateTimestamp - Date.now() + 1, 0),
+      MAX_TIMEOUT_MS,
+    );
+    const timeoutId = window.setTimeout(
+      () => setCurrentTime(Date.now()),
+      delay,
+    );
+
+    return () => window.clearTimeout(timeoutId);
+  }, [currentTime, dueDateTimestamp, task.completed]);
+
+  const isOverdue =
+    dueDateTimestamp !== null &&
+    currentTime !== null &&
+    dueDateTimestamp < currentTime &&
+    !task.completed;
+
+  const formattedDueDate = dueDate
+    ? new Intl.DateTimeFormat('en-IN', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(dueDate)
+    : null;
+
   return (
     <div
       ref={setNodeRef}
@@ -49,26 +91,55 @@ export function SortableTaskRow({ task, isLast }: SortableTaskRowProps) {
         ⠿
       </button>
 
-      <div className="flex-1">
-        <h2 className="font-medium">{task.title}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Priority: {task.priority}
-        </p>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="font-medium">{task.title}</h2>
+
+            <p className="mt-1 text-sm text-muted-foreground">
+              Priority: {task.priority}
+            </p>
+
+            <p className="mt-1 text-sm">
+              {formattedDueDate ? (
+                <>
+                  <span className="text-muted-foreground">
+                    Due: {formattedDueDate}
+                  </span>
+
+                  {isOverdue && (
+                    <span className="ml-2 font-medium text-destructive">
+                      Overdue
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="text-muted-foreground">No deadline</span>
+              )}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <TaskCompletionToggle
+              taskId={task.id}
+              title={task.title}
+              completed={task.completed}
+              priority={task.priority}
+              dueDate={task.dueDate}
+            />
+
+            <TaskActions
+              taskId={task.id}
+              title={task.title}
+              completed={task.completed}
+              priority={task.priority}
+              dueDate={task.dueDate}
+            />
+          </div>
+        </div>
+
+        <TaskAttachments taskId={task.id} />
       </div>
-
-      <TaskCompletionToggle
-        taskId={task.id}
-        title={task.title}
-        completed={task.completed}
-        priority={task.priority}
-      />
-
-      <TaskActions
-        taskId={task.id}
-        title={task.title}
-        completed={task.completed}
-        priority={task.priority}
-      />
     </div>
   );
 }

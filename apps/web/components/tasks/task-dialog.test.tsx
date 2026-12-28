@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TaskDialog } from './task-dialog';
@@ -33,6 +33,7 @@ const successResponse = {
     completed: false,
     priority: 'high' as const,
     userId: 1,
+    dueDate: null,
   },
   errors: {},
 };
@@ -187,6 +188,9 @@ describe('TaskDialog', () => {
     );
 
     await user.selectOptions(screen.getByLabelText('Priority'), 'high');
+    fireEvent.change(screen.getByLabelText('Deadline (optional)'), {
+      target: { value: '2030-01-02T09:30' },
+    });
 
     await user.click(screen.getByRole('button', { name: 'Add Task' }));
 
@@ -203,6 +207,7 @@ describe('TaskDialog', () => {
 
     expect(screen.getByLabelText('Task title')).toHaveValue('');
     expect(screen.getByLabelText('Priority')).toHaveValue('medium');
+    expect(screen.getByLabelText('Deadline (optional)')).toHaveValue('');
 
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: ['tasks'],
@@ -226,7 +231,9 @@ describe('TaskDialog', () => {
 
     expect(await screen.findByText('Invalid input.')).toBeInTheDocument();
 
-    expect(toastError).toHaveBeenCalledWith('Invalid input.');
+    await waitFor(() => {
+      expect(toastError).toHaveBeenCalledWith('Invalid input.');
+    });
 
     // Dialog should remain open after failure.
     expect(
@@ -248,6 +255,9 @@ describe('TaskDialog', () => {
     );
 
     await user.selectOptions(screen.getByLabelText('Priority'), 'high');
+    fireEvent.change(screen.getByLabelText('Deadline (optional)'), {
+      target: { value: '2030-01-02T09:30' },
+    });
 
     await user.click(screen.getByRole('button', { name: 'Add Task' }));
 
@@ -262,5 +272,8 @@ describe('TaskDialog', () => {
     expect(submittedFormData?.get('title')).toBe('Complete Week 12 Testing');
 
     expect(submittedFormData?.get('priority')).toBe('high');
+    expect(submittedFormData?.get('dueDate')).toBe(
+      new Date('2030-01-02T09:30').toISOString(),
+    );
   });
 });

@@ -12,6 +12,7 @@ const UpdateTaskActionSchema = z.object({
   title: UpdateTaskInputSchema.shape.title,
   priority: UpdateTaskInputSchema.shape.priority,
   completed: UpdateTaskInputSchema.shape.completed,
+  dueDate: UpdateTaskInputSchema.shape.dueDate,
 });
 
 export type UpdateTaskActionState = ActionResult<Task>;
@@ -20,11 +21,15 @@ export async function updateTaskAction(
   _previousState: UpdateTaskActionState,
   formData: FormData,
 ): Promise<UpdateTaskActionState> {
+  const dueDateValue = formData.get('dueDate');
   const input = {
     id: formData.get('id'),
     title: formData.get('title'),
     priority: formData.get('priority'),
     completed: formData.get('completed') === 'on',
+    ...(formData.has('dueDate')
+      ? { dueDate: dueDateValue === '' ? null : dueDateValue }
+      : {}),
   };
 
   return safeAction({

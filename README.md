@@ -51,25 +51,31 @@ cd task-api
 
 ### 2. Configure environment variables
 
-The Docker Compose configuration currently provides local development defaults for PostgreSQL and the API.
+The Docker Compose configuration starts PostgreSQL, Redis, the API, and the web application.
 
 The API requires:
 
-| Variable       | Purpose                            |
-| -------------- | ---------------------------------- |
-| `DATABASE_URL` | PostgreSQL connection string       |
-| `JWT_SECRET`   | Secret used for JWT authentication |
-| `FRONTEND_URL` | Frontend origin used by the API    |
+| Variable        | Purpose                                                    |
+| --------------- | ---------------------------------------------------------- |
+| `DATABASE_URL`  | PostgreSQL connection string                               |
+| `JWT_SECRET`    | Secret used for JWT authentication                         |
+| `FRONTEND_URL`  | Comma-separated frontend origins allowed by the API        |
+| `COOKIE_SECURE` | Optional cookie override; defaults to secure in production |
 
-The frontend API URL is supplied as a Docker build argument:
+For local development, set the frontend API URL in `apps/web/.env.local`:
 
 ```text
-NEXT_PUBLIC_API_URL=http://localhost:4002
+NEXT_PUBLIC_API_URL=http://localhost:4000
 ```
 
-If you change the API's published host port, update this build argument and rebuild the frontend.
+The browser calls the same-origin Next.js API proxy. The proxy uses
+`NEXT_PUBLIC_API_URL` locally and `API_INTERNAL_URL=http://api:4000` inside
+Compose; it should not use the host-published port from inside the web container.
 
-**Important:** The credentials and JWT fallback in the current Compose configuration are for local development only. Use secure secrets and managed environment variables for production.
+Compose reads the API environment from `apps/api/.env`; create that file from
+`apps/api/.env.example` and set a unique `JWT_SECRET`. The development Compose
+setup disables Secure cookies for its HTTP localhost origin; production keeps
+Secure cookies enabled by default.
 
 ### 3. Start the application
 
@@ -187,7 +193,7 @@ Use it only when you intentionally want to reset the local database.
 
 ### Port already in use
 
-If Docker reports that a port is already allocated, identify the process using that port and resolve the conflict. If you change the API's published host port, update `NEXT_PUBLIC_API_URL` and rebuild the frontend.
+If Docker reports that a port is already allocated, identify the process using that port and resolve the conflict. Changing the API's published host port does not change the Compose web proxy target (`api:4000`); it only changes the host URL used for direct API access.
 
 ### Migration service fails
 
@@ -216,7 +222,8 @@ Expected state:
 
 - Services communicate through a Docker Compose bridge network.
 - Containers use service names such as `postgres` for internal communication.
-- The browser accesses the API through `localhost:4002`, not the internal Docker hostname.
+- The browser calls the same-origin Next.js proxy; the web container reaches the API at `api:4000`.
+- Direct API access from the host uses `localhost:4002`.
 - The API image uses a multi-stage Docker build and runs as a non-root user.
 - The Next.js application uses standalone output for its production container.
 - Prisma migrations are run using a dedicated migration service.

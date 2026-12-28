@@ -21,6 +21,7 @@ const task = {
   completed: false,
   priority: 'medium' as const,
   userId: 7,
+  dueDate: null,
 };
 
 describe('task API client', () => {

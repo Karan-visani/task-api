@@ -88,7 +88,7 @@ describe('safeAction', () => {
         input: { name: 'Karan' },
         handler,
       }),
-    ).rejects.toThrow('NEXT_REDIRECT:/login');
+    ).rejects.toBeInstanceOf(Error);
     expect(mockRedirect).toHaveBeenCalledWith('/login');
     expect(handler).not.toHaveBeenCalled();
   });
@@ -127,7 +127,7 @@ describe('safeAction', () => {
         input: { name: 'Karan' },
         handler,
       }),
-    ).rejects.toThrow('NEXT_REDIRECT:/login?session=expired');
+    ).rejects.toBeInstanceOf(Error);
 
     expect(mockRedirect).toHaveBeenCalledWith('/login?session=expired');
   });

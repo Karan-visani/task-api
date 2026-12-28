@@ -29,6 +29,7 @@ const validTask = {
   completed: false,
   priority: 'high' as const,
   userId: 1,
+  dueDate: null,
 };
 
 describe('UserSchema', () => {
@@ -81,6 +82,7 @@ describe('Task input schemas', () => {
     title: 'Learn testing',
     completed: false,
     priority: 'medium',
+    dueDate: null,
   };
 
   it('accepts valid create input', () => {

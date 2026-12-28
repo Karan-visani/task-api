@@ -6,6 +6,7 @@ import {
 } from '@task-api/shared';
 
 import * as taskService from '../services/task.service';
+import { addTaskConnection } from '../services/task-events.service';
 
 export const getTasks = async (req: Request, res: Response) => {
   const result = await taskService.getTasks(req.user!, req.query);
@@ -67,5 +68,47 @@ export const reorderTasks = async (
     success: true,
     message: 'Tasks reordered successfully',
     tasks,
+  });
+};
+
+export const getDashboardStats = async (req: Request, res: Response) => {
+  const startTime = performance.now();
+
+  const result = await taskService.getDashboardStats(req.user!);
+
+  const responseTime = Number((performance.now() - startTime).toFixed(2));
+
+  res.setHeader('X-Cache', result.cacheStatus);
+  res.setHeader('X-Response-Time', `${responseTime}ms`);
+
+  res.json({
+    success: true,
+    stats: result.stats,
+    cache: result.cacheStatus,
+    responseTimeMs: responseTime,
+  });
+};
+
+export const getTaskEvents = (req: Request, res: Response) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+
+  res.flushHeaders();
+
+  // Tell the browser how long to wait before reconnecting.
+  res.write('retry: 3000\n\n');
+
+  // Register this browser connection.
+  addTaskConnection(req.user!.id, res);
+
+  // Keep the connection alive.
+  const heartbeat = setInterval(() => {
+    res.write(': heartbeat\n\n');
+  }, 30000);
+
+  res.on('close', () => {
+    clearInterval(heartbeat);
   });
 };

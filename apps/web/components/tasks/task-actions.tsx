@@ -23,6 +23,7 @@ type TaskActionsProps = {
   title: string;
   completed: boolean;
   priority: 'low' | 'medium' | 'high';
+  dueDate: string | null;
 };
 
 export function TaskActions({
@@ -30,6 +31,7 @@ export function TaskActions({
   title,
   completed,
   priority,
+  dueDate,
 }: TaskActionsProps) {
   const [editOpen, setEditOpen] = useState(false);
 
@@ -100,6 +102,7 @@ export function TaskActions({
         initialTitle={title}
         initialCompleted={completed}
         initialPriority={priority}
+        initialDueDate={dueDate}
       />
     </>
   );

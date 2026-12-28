@@ -160,6 +160,7 @@ describe('TasksPage integration tests with MSW', () => {
                 completed: false,
                 priority: 'low',
                 userId: 1,
+                dueDate: null,
                 user: { name: 'Test User' },
               },
             ],
