@@ -231,7 +231,9 @@ describe('TaskDialog', () => {
 
     expect(await screen.findByText('Invalid input.')).toBeInTheDocument();
 
-    expect(toastError).toHaveBeenCalledWith('Invalid input.');
+    await waitFor(() => {
+      expect(toastError).toHaveBeenCalledWith('Invalid input.');
+    });
 
     // Dialog should remain open after failure.
     expect(
