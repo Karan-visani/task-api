@@ -4,8 +4,10 @@ import { SessionExpiredRedirect } from '@/components/ui/layout/session-expired-r
 
 export default function DashboardLayout({
   children,
+  modal,
 }: {
   children: React.ReactNode;
+  modal: React.ReactNode;
 }) {
   return (
     <div className="flex min-h-screen">
@@ -15,7 +17,10 @@ export default function DashboardLayout({
       <div className="flex flex-1 flex-col">
         <DashboardHeader />
 
-        <main className="flex-1">{children}</main>
+        <main className="flex-1">
+          {children}
+          {modal}
+        </main>
       </div>
     </div>
   );
