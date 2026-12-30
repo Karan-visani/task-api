@@ -9,6 +9,7 @@ import { TaskCompletionToggle } from '@/components/tasks/task-completion-toggle'
 import { TaskAttachments } from '@/components/tasks/task-attachments';
 
 import type { Task } from '@task-api/shared';
+import Link from 'next/link';
 
 type SortableTaskRowProps = {
   task: Task;
@@ -94,7 +95,11 @@ export function SortableTaskRow({ task, isLast }: SortableTaskRowProps) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-medium">{task.title}</h2>
+            <h2 className="font-medium">
+              <Link href={`/tasks/${task.id}`} className="hover:underline">
+                {task.title}
+              </Link>
+            </h2>
 
             <p className="mt-1 text-sm text-muted-foreground">
               Priority: {task.priority}

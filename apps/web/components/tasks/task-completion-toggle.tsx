@@ -83,7 +83,9 @@ export const TaskCompletionToggle = ({
         id={`completed-${taskId}`}
       />
 
-      {optimisticCompleted ? ' Completed' : ' Pending'}
+      <label htmlFor={`completed-${taskId}`}>Complete task: {title}</label>
+
+      <span>{optimisticCompleted ? ' Completed' : ' Pending'}</span>
     </div>
   );
 };

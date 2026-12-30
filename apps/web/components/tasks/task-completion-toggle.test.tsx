@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 
 const mocks = vi.hoisted(() => ({
   updateTaskAction: vi.fn(),
@@ -40,7 +41,7 @@ const task = {
 function renderToggle() {
   const queryClient = new QueryClient();
 
-  render(
+  return render(
     <QueryClientProvider client={queryClient}>
       <TaskCompletionToggle
         taskId={task.id}
@@ -80,5 +81,13 @@ describe('TaskCompletionToggle', () => {
     expect(formData.get('priority')).toBe(task.priority);
     expect(formData.get('completed')).toBe('on');
     expect(formData.get('dueDate')).toBe(task.dueDate);
+  });
+
+  it('has no accessibility violations', async () => {
+    const { container } = renderToggle();
+
+    const results = await axe(container);
+
+    expect(results.violations).toHaveLength(0);
   });
 });

@@ -133,6 +133,18 @@ async function apiFetch<T>(
   return data as T;
 }
 
+const GetTaskResponseSchema = z.object({
+  success: z.literal(true),
+  task: z.object({
+    id: z.number(),
+    title: z.string(),
+    completed: z.boolean(),
+    priority: z.enum(['low', 'medium', 'high']),
+    userId: z.number(),
+    dueDate: z.string().nullable(),
+  }),
+});
+
 export async function login(
   email: string,
   password: string,
@@ -175,6 +187,16 @@ export async function getTasks(
     {},
     TaskListResponseSchema,
   );
+}
+
+export async function getTask(id: number): Promise<Task> {
+  const response = await apiFetch(
+    `/api/v1/tasks/${id}`,
+    {},
+    GetTaskResponseSchema,
+  );
+
+  return response.task;
 }
 
 export async function createTask(
